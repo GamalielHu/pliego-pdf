@@ -175,6 +175,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
 .hovbox{position:absolute;outline:1.5px dashed var(--sel);background:rgba(37,99,235,.06);pointer-events:none;border-radius:2px}
 .selbox{position:absolute;outline:1.5px solid var(--sel);outline-offset:0;pointer-events:none}
 .selgroup{position:absolute;outline:1px dashed var(--sel);pointer-events:none}
+.healov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .marq{position:absolute;border:1px solid #2563eb;background:rgba(37,99,235,.08);pointer-events:none}
 .marq.cross{border:1px dashed #16a34a;background:rgba(22,163,74,.08)}
 .hdl{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;cursor:nwse-resize}
@@ -440,7 +441,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
     <div id="rtabs" role="tablist" aria-label="Cinta de opciones"><button id="fileBtn" data-hint="Archivo: nuevo, abrir, guardar, exportar, recientes y propiedades" title="Menú Archivo"><svg class="ic"><use href="#i-file"/></svg><span>Archivo</span></button><button class="rtab" role="tab" data-rtab="inicio" aria-selected="false">Inicio</button><button class="rtab" role="tab" data-rtab="editar" aria-selected="false">Editar</button><button class="rtab" role="tab" data-rtab="comentar" aria-selected="false">Comentar</button><button class="rtab" role="tab" data-rtab="organizar" aria-selected="false">Organizar</button><button class="rtab" role="tab" data-rtab="proteger" aria-selected="false">Proteger</button></div>
     <nav id="tools" aria-label="Herramientas">
       <div class="rpanel" data-panel="inicio" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOpen" data-free data-hint="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)" title="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)"><svg class="ic"><use href="#i-open"/></svg>Abrir</button><button class="tool" id="bSave" data-free data-hint="Guardar: escribe los cambios en el mismo archivo que abriste (Ctrl+S). Si es nuevo, pregunta dónde" title="Guardar en el mismo archivo (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg>Guardar</button><button class="tool" id="bSaveAs" data-free data-hint="Guardar como: elige la carpeta y el nombre del PDF (Ctrl+Shift+S)" title="Guardar como (Ctrl+Shift+S)"><svg class="ic"><use href="#i-folder"/></svg>Guardar como</button><button class="tool" id="bExportR" data-free data-hint="Exportar a otro formato: Word, Excel, imagen o texto, o solo algunas páginas" title="Exportar a Word, Excel, imagen…"><svg class="ic"><use href="#i-down"/></svg>Exportar</button><button class="tool" id="bPrint" data-free data-hint="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)" title="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)"><svg class="ic"><use href="#i-print"/></svg>Imprimir</button></div><div class="rgrp-l">Archivo</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="objcopy" data-hint="Copiar el objeto seleccionado (Ctrl+C). Se puede pegar en otra página o en otro PDF abierto" title="Copiar el objeto seleccionado (Ctrl+C). Se puede pegar en otra página o en otro PDF abierto"><svg class="ic"><use href="#i-dup"/></svg>Copiar</button><button class="tool" data-act="objcut" data-hint="Cortar el objeto seleccionado (Ctrl+X) para pegarlo en otra página o en otro PDF" title="Cortar el objeto seleccionado (Ctrl+X) para pegarlo en otra página o en otro PDF"><svg class="ic"><use href="#i-region"/></svg>Cortar</button><button class="tool" data-act="objpaste" data-hint="Pegar el objeto copiado en la página actual (Ctrl+V), también en otra pestaña" title="Pegar el objeto copiado en la página actual (Ctrl+V), también en otra pestaña"><svg class="ic"><use href="#i-down"/></svg>Pegar</button></div><div class="rgrp-l">Portapapeles</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="select" data-hint="Seleccionar: toca un objeto para moverlo, o arrastra en un espacio vacío para seleccionar varios (izq.→der. ventana, der.→izq. captura). Mayús+clic suma objetos (V)" title="Seleccionar: toca un objeto para moverlo, o arrastra en un espacio vacío para seleccionar varios (izq.→der. ventana, der.→izq. captura). Mayús+clic suma objetos (V)"><svg class="ic"><use href="#i-select"/></svg>Seleccionar</button><button class="tool" data-act="search" data-hint="Buscar texto en todo el documento (Ctrl+F)" title="Buscar texto en todo el documento (Ctrl+F)"><svg class="ic"><use href="#i-search"/></svg>Buscar</button></div><div class="rgrp-l">Herramientas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><label class="tool" data-hint="Filtro de página: cambia cómo se ve y cómo se exporta (grises, escaneado, modo oscuro)" title="Filtro de página (vista y exportación)"><svg class="ic"><use href="#i-filter"/></svg><select id="pgFilter" aria-label="Filtro de página"><option value="none">Sin filtro</option><option value="gray">Escala de grises</option><option value="scan">Documento escaneado</option><option value="invert">Modo oscuro</option><option value="color">Ajuste de color</option></select></label></div><div class="rgrp-l">Vista</div></div></div>
-      <div class="rpanel" data-panel="editar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="textedit" data-hint="Editar texto: toca una palabra o línea del PDF para cambiarla (E)" title="Editar texto: toca una palabra o línea del PDF para cambiarla (E)"><svg class="ic"><use href="#i-textedit"/></svg>Editar texto</button><button class="tool" data-tool="text" data-hint="Texto: toca la página para escribir un texto nuevo (T)" title="Texto: toca la página para escribir un texto nuevo (T)"><svg class="ic"><use href="#i-text"/></svg>Texto</button></div><div class="rgrp-l">Texto</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="image" data-hint="Imagen: inserta una foto o logo en la página actual" title="Imagen: inserta una foto o logo en la página actual"><svg class="ic"><use href="#i-image"/></svg>Imagen</button><button class="tool" data-tool="region" data-hint="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)" title="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button><button class="tool" data-tool="whiteout" data-hint="Corrector: arrastra para tapar con el color del fondo (W)" title="Corrector: arrastra para tapar con el color del fondo (W)"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button></div><div class="rgrp-l">Contenido</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="ocr" data-hint="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo" title="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo"><svg class="ic"><use href="#i-ocr"/></svg>OCR</button></div><div class="rgrp-l">Reconocer</div></div></div>
+      <div class="rpanel" data-panel="editar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="textedit" data-hint="Editar texto: toca una palabra o línea del PDF para cambiarla (E)" title="Editar texto: toca una palabra o línea del PDF para cambiarla (E)"><svg class="ic"><use href="#i-textedit"/></svg>Editar texto</button><button class="tool" data-tool="text" data-hint="Texto: toca la página para escribir un texto nuevo (T)" title="Texto: toca la página para escribir un texto nuevo (T)"><svg class="ic"><use href="#i-text"/></svg>Texto</button></div><div class="rgrp-l">Texto</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="image" data-hint="Imagen: inserta una foto o logo en la página actual" title="Imagen: inserta una foto o logo en la página actual"><svg class="ic"><use href="#i-image"/></svg>Imagen</button><button class="tool" data-tool="region" data-hint="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)" title="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button><button class="tool" data-tool="whiteout" data-hint="Corrector: arrastra para tapar con el color del fondo (W)" title="Corrector: arrastra para tapar con el color del fondo (W)"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button><button class="tool" data-tool="heal" data-hint="Pincel corrector: pinta sobre lo que quieras quitar y se rellena según el entorno, como en Photoshop (J)" title="Pincel corrector: pinta sobre lo que quieras quitar y se rellena según el entorno, como en Photoshop (J)"><svg class="ic"><use href="#i-pen"/></svg>Pincel corrector</button></div><div class="rgrp-l">Contenido</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="ocr" data-hint="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo" title="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo"><svg class="ic"><use href="#i-ocr"/></svg>OCR</button></div><div class="rgrp-l">Reconocer</div></div></div>
       <div class="rpanel" data-panel="comentar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="highlight" data-hint="Resaltar: arrastra sobre el texto para marcarlo (H)" title="Resaltar: arrastra sobre el texto para marcarlo (H)"><svg class="ic"><use href="#i-highlight"/></svg>Resaltar</button><button class="tool" data-tool="pen" data-hint="Lápiz: dibuja a mano alzada (P)" title="Lápiz: dibuja a mano alzada (P)"><svg class="ic"><use href="#i-pen"/></svg>Lápiz</button></div><div class="rgrp-l">Marcar</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="rect" data-hint="Rectángulo: arrastra para dibujar un recuadro (R)" title="Rectángulo: arrastra para dibujar un recuadro (R)"><svg class="ic"><use href="#i-rect"/></svg>Rectángulo</button><button class="tool" data-tool="ellipse" data-hint="Elipse: arrastra para dibujar un círculo u óvalo" title="Elipse: arrastra para dibujar un círculo u óvalo"><svg class="ic"><use href="#i-ellipse"/></svg>Elipse</button><button class="tool" data-tool="line" data-hint="Línea: arrastra para trazar una línea recta" title="Línea: arrastra para trazar una línea recta"><svg class="ic"><use href="#i-line"/></svg>Línea</button><button class="tool" data-tool="arrow" data-hint="Flecha: arrastra para señalar algo" title="Flecha: arrastra para señalar algo"><svg class="ic"><use href="#i-arrow"/></svg>Flecha</button></div><div class="rgrp-l">Formas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="sign" data-hint="Firma: dibuja o carga tu firma y colócala en la página" title="Firma: dibuja o carga tu firma y colócala en la página"><svg class="ic"><use href="#i-sign"/></svg>Firma</button></div><div class="rgrp-l">Firmar</div></div></div>
       <div class="rpanel" data-panel="organizar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOrg" data-free data-hint="Organizar: ver todas las páginas para ordenar, rotar, duplicar, extraer o eliminar" title="Organizar: ver todas las páginas para ordenar, rotar, duplicar, extraer o eliminar"><svg class="ic"><use href="#i-grid"/></svg>Organizar</button><button class="tool" data-act="rotl" data-hint="Rotar la página actual 90° a la izquierda" title="Rotar la página actual 90° a la izquierda"><svg class="ic"><use href="#i-rotl"/></svg>Rotar izq.</button><button class="tool" data-act="rotr" data-hint="Rotar la página actual 90° a la derecha" title="Rotar la página actual 90° a la derecha"><svg class="ic"><use href="#i-rotr"/></svg>Rotar der.</button><button class="tool" data-act="blank" data-hint="Insertar una página en blanco después de la actual" title="Insertar una página en blanco después de la actual"><svg class="ic"><use href="#i-blank"/></svg>En blanco</button><button class="tool" data-act="insertfile" data-hint="Insertar un PDF o imágenes después de la página actual" title="Insertar un PDF o imágenes después de la página actual"><svg class="ic"><use href="#i-fileplus"/></svg>Insertar archivo</button><button class="tool" data-act="delpage" data-hint="Eliminar la página actual (se puede deshacer con Ctrl+Z)" title="Eliminar la página actual (se puede deshacer con Ctrl+Z)"><svg class="ic"><use href="#i-trash"/></svg>Eliminar página</button><button class="tool" data-act="sendto" data-hint="Copiar o mover páginas a otro PDF abierto. También: arrastra la miniatura sobre la pestaña, espera a que se abra y suéltala donde quieras" title="Mover o copiar páginas a otro PDF abierto"><svg class="ic"><use href="#i-merge"/></svg>A otro PDF</button></div><div class="rgrp-l">Páginas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bMerge" data-free data-hint="Unir varios PDF en uno solo" title="Unir varios PDF en uno solo"><svg class="ic"><use href="#i-merge"/></svg>Unir PDFs</button><button class="tool" id="bCompress" data-free data-hint="Comprimir el PDF para que pese menos" title="Comprimir el PDF para que pese menos"><svg class="ic"><use href="#i-compress"/></svg>Comprimir</button><button class="tool" data-act="props" data-hint="Ver y cambiar título, autor y otros datos del documento" title="Ver y cambiar título, autor y otros datos del documento"><svg class="ic"><use href="#i-info"/></svg>Propiedades</button></div><div class="rgrp-l">Documento</div></div></div>
       <div class="rpanel" data-panel="proteger" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="nowm" data-hint="Quitar las marcas de agua reconocibles de todo el documento" title="Quitar las marcas de agua reconocibles de todo el documento"><svg class="ic"><use href="#i-whiteout"/></svg>Marcas de agua</button><button class="tool" data-act="cleanannots" data-hint="Quitar sellos, marcas, cuadros de texto y notas (anotaciones) de una página o rango" title="Quitar sellos, marcas, cuadros de texto y notas (anotaciones) de una página o rango"><svg class="ic"><use href="#i-trash"/></svg>Limpiar anotaciones</button><button class="tool" data-act="quitarcolor" data-hint="Ocultar una marca de un color, p. ej. «SIMULACIÓN» en rojo, sin tocar el texto de encima" title="Ocultar una marca de un color, p. ej. «SIMULACIÓN» en rojo, sin tocar el texto de encima"><svg class="ic"><use href="#i-filter"/></svg>Quitar color</button></div><div class="rgrp-l">Limpiar</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="unlock" data-free data-hint="Quitar la contraseña o las restricciones de un PDF del que sabes la clave" title="Quitar la contraseña o las restricciones de un PDF del que sabes la clave"><svg class="ic"><use href="#i-lock"/></svg>Quitar contraseña</button><button class="tool" data-act="recover" data-free data-hint="Recuperar la contraseña olvidada de un PDF propio" title="Recuperar la contraseña olvidada de un PDF propio"><svg class="ic"><use href="#i-lock"/></svg>Recuperar clave</button></div><div class="rgrp-l">Seguridad</div></div></div>
@@ -1413,7 +1414,203 @@ function onDrag(e, move, up) {
   window.addEventListener('pointercancel', fin);
 }
 
-const DRAW_TOOLS = ['text', 'highlight', 'pen', 'rect', 'ellipse', 'line', 'arrow', 'whiteout', 'region'];
+const DRAW_TOOLS = ['text', 'highlight', 'pen', 'rect', 'ellipse', 'line', 'arrow', 'whiteout', 'region', 'heal'];
+/* ================================================================
+   Pincel corrector (relleno según el entorno, estilo Photoshop)
+   ================================================================ */
+// Motor: relleno según el entorno por parches en varias escalas (método de Wexler + PatchMatch,
+// la misma familia que «Relleno según el contenido» de Photoshop). En la escala gruesa capta la
+// estructura (franjas, líneas, tramas); en las finas recupera el detalle. Cada píxel pintado se
+// vota desde los parches 7×7 del entorno que mejor encajan con lo que lo rodea.
+function healInpaint(d, mask, W, H) {
+  const P = 3, PS = 2 * P + 1;
+  const toF = () => { const a = new Float32Array(W * H * 3); for (let i = 0; i < W * H; i++) { a[i * 3] = d[i * 4]; a[i * 3 + 1] = d[i * 4 + 1]; a[i * 3 + 2] = d[i * 4 + 2]; } return a; };
+  const levels = [{ W, H, img: toF(), mask }];
+  for (let cur = levels[0]; levels.length < 8 && cur.W >= 4 * PS && cur.H >= 4 * PS;) {
+    const w = cur.W >> 1, h = cur.H >> 1, img = new Float32Array(w * h * 3), m = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = y * w + x; let mm = 0;
+      for (let k = 0; k < 4; k++) { const sx = 2 * x + (k & 1), sy = 2 * y + (k >> 1), si = sy * cur.W + sx; mm |= cur.mask[si]; for (let c = 0; c < 3; c++) img[o * 3 + c] += cur.img[si * 3 + c] / 4; }
+      m[o] = mm;
+    }
+    cur = { W: w, H: h, img, mask: m }; levels.push(cur);
+  }
+  const dilate = (m, w, h, r) => {
+    const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { let last = -1e9; for (let x = 0; x < w; x++) { if (m[y * w + x]) last = x; t[y * w + x] = x - last <= r ? 1 : 0; } last = 1e9; for (let x = w - 1; x >= 0; x--) { if (m[y * w + x]) last = x; if (last - x <= r) t[y * w + x] = 1; } }
+    for (let x = 0; x < w; x++) { let last = -1e9; for (let y = 0; y < h; y++) { if (t[y * w + x]) last = y; o[y * w + x] = y - last <= r ? 1 : 0; } last = 1e9; for (let y = h - 1; y >= 0; y--) { if (t[y * w + x]) last = y; if (last - y <= r) o[y * w + x] = 1; } }
+    return o;
+  };
+  // relleno inicial suave (de fuera hacia dentro) para la escala más gruesa
+  const onion = lv => {
+    const { W: w, H: h, img, mask: m } = lv, known = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) known[i] = m[i] ? 0 : 1;
+    for (let pass = 0, left = 1; left && pass < w + h; pass++) {
+      left = 0; const add = [];
+      for (let i = 0; i < w * h; i++) {
+        if (known[i]) continue; left = 1; const x = i % w, y = (i / w) | 0; let r = 0, g = 0, b = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (!known[j]) continue; r += img[j * 3]; g += img[j * 3 + 1]; b += img[j * 3 + 2]; n++; }
+        if (n) { img[i * 3] = r / n; img[i * 3 + 1] = g / n; img[i * 3 + 2] = b / n; add.push(i); }
+      }
+      for (const i of add) known[i] = 1;
+    }
+  };
+  // grosor del hueco: las escalas donde el hueco es demasiado ancho para parches 7×7 no se
+  // optimizan (se pierde la estructura); allí solo se copian píxeles nítidos según las correspondencias
+  let maxd = 0; { const dd = new Float32Array(W * H); for (let i = 0; i < W * H; i++) dd[i] = mask[i] ? 1e9 : 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!dd[i]) continue; let v = dd[i]; if (x) v = Math.min(v, dd[i - 1] + 1); if (y) v = Math.min(v, dd[i - W] + 1); dd[i] = v; }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!dd[i]) continue; let v = dd[i]; if (x < W - 1) v = Math.min(v, dd[i + 1] + 1); if (y < H - 1) v = Math.min(v, dd[i + W] + 1); dd[i] = v; if (v > maxd) maxd = v; } }
+  let stopL = 0; while (stopL < levels.length - 1 && maxd / (1 << stopL) > 12) stopL++;
+  let prevNNF = null, prevW = 0, prevH = 0;
+  for (let li = levels.length - 1; li >= 0; li--) {
+    const lv = levels[li], { W: w, H: h, img, mask: m } = lv, N = w * h;
+    const near = dilate(m, w, h, P), inb = i => { const x = i % w, y = (i / w) | 0; return x >= P && y >= P && x < w - P && y < h - P; };
+    const valid = new Uint8Array(N), validList = [];
+    for (let i = 0; i < N; i++) if (!near[i] && inb(i)) { valid[i] = 1; validList.push(i); }
+    if (!validList.length) { onion(lv); prevNNF = null; continue; }
+    if (li < stopL && prevNNF) { // solo copiar: cada píxel del hueco toma el píxel nítido que le corresponde
+      const nn = new Int32Array(N).fill(-1);
+      for (let i = 0; i < N; i++) {
+        const x = i % w, y = (i / w) | 0, pi = Math.min(prevH - 1, y >> 1) * prevW + Math.min(prevW - 1, x >> 1), ps = prevNNF[pi]; if (ps < 0) continue;
+        const sx = Math.min(w - 1, (ps % prevW) * 2 + (x & 1)), sy = Math.min(h - 1, ((ps / prevW) | 0) * 2 + (y & 1)), s = sy * w + sx; nn[i] = s;
+        if (m[i] && !m[s]) { img[i * 3] = img[s * 3]; img[i * 3 + 1] = img[s * 3 + 1]; img[i * 3 + 2] = img[s * 3 + 2]; }
+        else if (m[i]) { const pv = levels[li + 1], j = pi; img[i * 3] = pv.img[j * 3]; img[i * 3 + 1] = pv.img[j * 3 + 1]; img[i * 3 + 2] = pv.img[j * 3 + 2]; }
+      }
+    }
+    else if (li === levels.length - 1 || !prevNNF) onion(lv);
+    else { // subir de escala: imagen y correspondencias de la escala anterior
+      const pv = levels[li + 1];
+      for (let i = 0; i < N; i++) if (m[i]) { const x = Math.min(pv.W - 1, (i % w) >> 1), y = Math.min(pv.H - 1, ((i / w) | 0) >> 1), j = y * pv.W + x; img[i * 3] = pv.img[j * 3]; img[i * 3 + 1] = pv.img[j * 3 + 1]; img[i * 3 + 2] = pv.img[j * 3 + 2]; }
+    }
+    const T = []; for (let i = 0; i < N; i++) if (near[i] && inb(i)) T.push(i);
+    const nnf = new Int32Array(N).fill(-1), cost = new Float32Array(N).fill(Infinity);
+    const dist = (q, s, best) => {
+      let sum = 0; const qx = q % w, qy = (q / w) | 0, sx = s % w, sy = (s / w) | 0;
+      for (let dy = -P; dy <= P; dy++) {
+        let a = ((qy + dy) * w + qx - P) * 3, b = ((sy + dy) * w + sx - P) * 3;
+        for (let dx = 0; dx < PS; dx++, a += 3, b += 3) { const r = img[a] - img[b], g = img[a + 1] - img[b + 1], bl = img[a + 2] - img[b + 2]; sum += r * r + g * g + bl * bl; }
+        if (sum >= best) return sum;
+      }
+      return sum;
+    };
+    const tryS = (q, s) => { if (s < 0 || s >= N || !valid[s]) return; const c = dist(q, s, cost[q]); if (c < cost[q]) { cost[q] = c; nnf[q] = s; } };
+    for (const q of T) {
+      if (prevNNF) { const x = q % w, y = (q / w) | 0, pi = Math.min(prevH - 1, y >> 1) * prevW + Math.min(prevW - 1, x >> 1), ps = prevNNF[pi]; if (ps >= 0) tryS(q, (Math.min(h - 1, ((ps / prevW) | 0) * 2 + (y & 1))) * w + Math.min(w - 1, (ps % prevW) * 2 + (x & 1))); }
+      if (nnf[q] < 0) tryS(q, validList[(Math.random() * validList.length) | 0]);
+    }
+    const copyMode = li < stopL, iters = copyMode ? 3 : li === levels.length - 1 || li === stopL ? 12 : 6;
+    for (let it = 0; it < iters; it++) {
+      for (const q of T) cost[q] = nnf[q] >= 0 ? dist(q, nnf[q], Infinity) : Infinity; // la imagen cambió tras votar
+      const fwd = it % 2 === 0, step = fwd ? 1 : -1;
+      for (let k = 0; k < T.length; k++) {
+        const q = T[fwd ? k : T.length - 1 - k];
+        // propagación: el vecino ya resuelto sugiere su desplazamiento
+        for (const o of [step, step * w]) { const n = q - o; if (n >= 0 && n < N && nnf[n] >= 0) tryS(q, nnf[n] + o); }
+        // búsqueda aleatoria con radio decreciente
+        const b0 = nnf[q]; if (b0 < 0) { tryS(q, validList[(Math.random() * validList.length) | 0]); continue; }
+        for (let rad = Math.max(w, h); rad >= 1; rad >>= 1) {
+          const bx = nnf[q] % w, by = (nnf[q] / w) | 0;
+          const x = bx + Math.round((Math.random() * 2 - 1) * rad), y = by + Math.round((Math.random() * 2 - 1) * rad);
+          if (x >= 0 && y >= 0 && x < w && y < h) tryS(q, y * w + x);
+        }
+      }
+      if (copyMode) { // escalas finas: copiar el píxel central de su mejor parche (nítido, alinea líneas)
+        for (const q of T) { const s2 = nnf[q]; if (s2 >= 0 && m[q]) { img[q * 3] = img[s2 * 3]; img[q * 3 + 1] = img[s2 * 3 + 1]; img[q * 3 + 2] = img[s2 * 3 + 2]; } }
+        continue;
+      }
+      // votación: cada píxel pintado = media de lo que proponen los parches que lo cubren
+      const acc = new Float32Array(N * 3), wt = new Float32Array(N);
+      for (const q of T) {
+        const s = nnf[q]; if (s < 0) continue; const qx = q % w, qy = (q / w) | 0, sx = s % w, sy = (s / w) | 0;
+        for (let dy = -P; dy <= P; dy++) for (let dx = -P; dx <= P; dx++) {
+          const pi = (qy + dy) * w + qx + dx; if (!m[pi]) continue; const si = (sy + dy) * w + sx + dx;
+          acc[pi * 3] += img[si * 3]; acc[pi * 3 + 1] += img[si * 3 + 1]; acc[pi * 3 + 2] += img[si * 3 + 2]; wt[pi]++;
+        }
+      }
+      for (let i = 0; i < N; i++) if (m[i] && wt[i]) { img[i * 3] = acc[i * 3] / wt[i]; img[i * 3 + 1] = acc[i * 3 + 1] / wt[i]; img[i * 3 + 2] = acc[i * 3 + 2] / wt[i]; }
+    }
+    prevNNF = nnf; prevW = w; prevH = h;
+  }
+  const out = levels[0].img;
+  for (let i = 0; i < W * H; i++) if (mask[i]) { d[i * 4] = out[i * 3]; d[i * 4 + 1] = out[i * 3 + 1]; d[i * 4 + 2] = out[i * 3 + 2]; d[i * 4 + 3] = 255; }
+}
+
+const loadImg = url => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = url; });
+async function healStroke(p, pts, size) {
+  const r = size / 2, ctxPad = Math.max(r * 5, 48);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const rx = Math.max(0, x0 - r - ctxPad), ry = Math.max(0, y0 - r - ctxPad);
+  const rw = Math.min(p.w, x1 + r + ctxPad) - rx, rh = Math.min(p.h, y1 + r + ctxPad) - ry;
+  // resolución: nítida pero con un límite de píxeles a rellenar para que sea rápido
+  const area = (x1 - x0 + size) * (y1 - y0 + size);
+  const sc = clamp(Math.sqrt(40000 / Math.max(1, area)), 0.75, 3);
+  const W = Math.max(1, Math.ceil(rw * sc)), H = Math.max(1, Math.ceil(rh * sc));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const pg = await getPage(p);
+  await pg.render({ canvasContext: ctx, viewport: pg.getViewport({ scale: sc }), transform: [1, 0, 0, 1, -rx * sc, -ry * sc] }).promise;
+  // lo que ya hay encima (correcciones previas, imágenes, corrector) también cuenta como entorno
+  for (const o of p.objects) {
+    const b = bbox(o); if (b.x > rx + rw || b.x + b.w < rx || b.y > ry + rh || b.y + b.h < ry) continue;
+    try {
+      if (o.type === 'image') { const im = await loadImg(srcOf(o)); ctx.globalAlpha = o.op == null ? 1 : o.op; ctx.drawImage(im, (o.x - rx) * sc, (o.y - ry) * sc, o.w * sc, o.h * sc); ctx.globalAlpha = 1; }
+      else if (o.type === 'whiteout') { ctx.fillStyle = o.color; ctx.fillRect((o.x - rx) * sc, (o.y - ry) * sc, o.w * sc, o.h * sc); }
+    } catch (e) { }
+  }
+  const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
+  const mx = mc.getContext('2d', { willReadFrequently: true });
+  mx.strokeStyle = '#000'; mx.fillStyle = '#000'; mx.lineCap = 'round'; mx.lineJoin = 'round'; mx.lineWidth = size * sc;
+  mx.beginPath(); pts.forEach(([x, y], i) => { const X = (x - rx) * sc, Y = (y - ry) * sc; i ? mx.lineTo(X, Y) : mx.moveTo(X, Y); });
+  if (pts.length === 1) { mx.arc((pts[0][0] - rx) * sc, (pts[0][1] - ry) * sc, r * sc, 0, Math.PI * 2); mx.fill(); } else mx.stroke();
+  const md = mx.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H);
+  let bx0 = W, by0 = H, bx1 = -1, by1 = -1;
+  for (let i = 0; i < W * H; i++) if (md[i * 4 + 3] > 20) { mask[i] = 1; const x = i % W, y = (i / W) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  if (bx1 < 0) return null;
+  const img = ctx.getImageData(0, 0, W, H);
+  healInpaint(img.data, mask, W, H);
+  // salida: solo lo pintado (borde suave de 1 px), el resto transparente
+  bx0 = Math.max(0, bx0 - 1); by0 = Math.max(0, by0 - 1); bx1 = Math.min(W - 1, bx1 + 1); by1 = Math.min(H - 1, by1 + 1);
+  const ow = bx1 - bx0 + 1, oh = by1 - by0 + 1, out = document.createElement('canvas'); out.width = ow; out.height = oh;
+  const oc = out.getContext('2d'), od = oc.createImageData(ow, oh);
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+    const i = (y + by0) * W + (x + bx0), o = (y * ow + x) * 4, s = i * 4;
+    let a = mask[i] ? 255 : 0;
+    if (!a) { let n = 0; for (const k of [-1, 1, -W, W]) { const j = i + k; if (j >= 0 && j < W * H && mask[j]) n++; } a = n ? 110 : 0; }
+    od.data[o] = img.data[s]; od.data[o + 1] = img.data[s + 1]; od.data[o + 2] = img.data[s + 2]; od.data[o + 3] = a;
+  }
+  oc.putImageData(od, 0, 0);
+  cv.width = cv.height = mc.width = mc.height = 0;
+  return { x: rx + bx0 / sc, y: ry + by0 / sc, w: ow / sc, h: oh / sc, url: out.toDataURL('image/png') };
+}
+
+function healSize() { if (!S.style.heal) S.style.heal = { size: 16 }; return S.style.heal.size; }
+function startHeal(e, p, pt) {
+  e.preventDefault();
+  const E = pageEls.get(p.id); if (!E) return;
+  const z = S.zoom, size = healSize(), pts = [[pt.x, pt.y]];
+  const ov = document.createElement('canvas'); ov.className = 'healov';
+  ov.width = Math.ceil(p.w * z); ov.height = Math.ceil(p.h * z); E.ls.appendChild(ov);
+  const c = ov.getContext('2d'); c.strokeStyle = 'rgba(230,40,40,.45)'; c.fillStyle = 'rgba(230,40,40,.45)'; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = size * z;
+  c.beginPath(); c.arc(pt.x * z, pt.y * z, size * z / 2, 0, Math.PI * 2); c.fill();
+  onDrag(e, ev => {
+    const q = toBase(ev, p), l = pts[pts.length - 1];
+    if (Math.hypot(q.x - l[0], q.y - l[1]) * z < 2) return;
+    pts.push([q.x, q.y]);
+    c.beginPath(); c.moveTo(l[0] * z, l[1] * z); c.lineTo(q.x * z, q.y * z); c.stroke();
+  }, async () => {
+    const t0 = setTimeout(() => toast('Rellenando según el entorno…'), 250);
+    try {
+      const r = await healStroke(p, pts, size);
+      clearTimeout(t0); ov.remove();
+      if (!r) return;
+      pushHist();
+      p.objects.push({ id: nid(), type: 'image', x: r.x, y: r.y, w: r.w, h: r.h, asset: addAsset(r.url), op: 1, heal: true });
+      renderObjects(p); thumbBadge(p);
+    } catch (er) { clearTimeout(t0); ov.remove(); fail(er); }
+  });
+}
+
 
 el.pages.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
@@ -1454,6 +1651,7 @@ el.pages.addEventListener('pointerdown', e => {
     if (!objElm && !e.target.closest('.run')) { finishEditing(); deselect(); }
     return; // el clic decide
   }
+  if (S.tool === 'heal') { finishEditing(); startHeal(e, p, pt); return; }
   if (DRAW_TOOLS.includes(S.tool)) { finishEditing(); startDraw(e, p, pt); }
 });
 
@@ -2580,6 +2778,7 @@ function renderProps() {
     else if (t === 'pen') h = `<div class="pgrp"><span class="pl">Color</span>${swatches(st.pen.stroke, STROKES, 'pen.stroke')}</div><div class="pgrp"><span class="pl">Grosor</span><input type="range" min="0.5" max="14" step="0.5" data-prop="pen.sw" value="${st.pen.sw}"></div>`;
     else if (['rect', 'ellipse', 'line', 'arrow'].includes(t)) h = `<div class="pgrp"><span class="pl">Color</span>${swatches(st.shape.stroke, STROKES, 'shape.stroke')}</div><div class="pgrp"><span class="pl">Grosor</span><input type="range" min="0.5" max="14" step="0.5" data-prop="shape.sw" value="${st.shape.sw}"></div>${(t === 'rect' || t === 'ellipse') ? `<div class="pgrp"><span class="pl">Relleno</span><button class="tb ${!st.shape.fill ? 'on' : ''}" data-cmd="set" data-prop="shape.fill" data-v="">Ninguno</button><input type="color" class="colorin" data-prop="shape.fill" value="${st.shape.fill || '#ffffff'}"></div>` : `<span class="hint">Mantén Mayús para ángulos rectos.</span>`}`;
     else if (t === 'highlight') h = `<div class="pgrp"><span class="pl">Color</span>${swatches(st.highlight.color, HLS, 'highlight.color')}</div><span class="hint">Toca o arrastra sobre el texto.</span>`;
+    else if (t === 'heal') h = `<div class="pgrp"><span class="pl">Pincel</span><input type="range" min="4" max="80" value="${healSize()}" data-heal="size" aria-label="Tamaño del pincel"><span class="num" style="display:inline-flex;align-items:center;justify-content:center" id="healSz">${healSize()} pt</span></div><span class="hint">Pinta encima de lo que quieras quitar (manchas, sellos, marcas, texto): se rellena <b>según lo que hay alrededor</b>. Ctrl+Z deshace.</span>`;
     else if (t === 'whiteout') h = `<div class="pgrp"><button class="tb ${st.whiteout.auto ? 'on' : ''}" data-cmd="wauto">Tomar color del fondo</button>${st.whiteout.auto ? '' : swatches(st.whiteout.color, ['#ffffff', '#f4f1e8', '#111111'], 'whiteout.color')}</div><span class="hint">Arrastra sobre lo que quieras tapar.</span>`;
     else if (t === 'region') h = `<span class="hint">Arrastra sobre una zona (un sello, una firma, un párrafo) para <b>moverla, cambiarle el tamaño o borrarla</b>.</span>`;
   }
@@ -2637,6 +2836,7 @@ el.props.addEventListener('pointerdown', e => {
   }
 });
 el.props.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.heal) { S.style.heal = { size: +e.target.value }; const l = $('#healSz'); if (l) l.textContent = e.target.value + ' pt'; return; }
   const t = e.target; if (!t.dataset.prop || t.type === 'number' || t.tagName === 'SELECT') return;
   if (t.type === 'color' && S.editing) return; // en texto, el color se aplica al cerrar el selector
   applyProp(t.dataset.prop, t.value, false);
@@ -4864,7 +5064,7 @@ document.addEventListener('keydown', e => {
     updateObjNode(s.p, o); return;
   }
   if (!mod && !e.altKey && S.pages.length) {
-    const map = { v: 'select', e: 'textedit', t: 'text', h: 'highlight', p: 'pen', r: 'rect', o: 'ellipse', l: 'line', a: 'arrow', w: 'whiteout', m: 'region' };
+    const map = { v: 'select', e: 'textedit', t: 'text', h: 'highlight', p: 'pen', r: 'rect', o: 'ellipse', l: 'line', a: 'arrow', w: 'whiteout', m: 'region', j: 'heal' };
     const t = map[e.key.toLowerCase()]; if (t) { deselect(); setTool(t); }
   }
 });
