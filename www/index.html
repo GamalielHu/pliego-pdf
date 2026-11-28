@@ -661,7 +661,7 @@ const ASSETS = new Map(); let assetN = 0;
 const addAsset = src => { const k = 'a' + (++assetN); ASSETS.set(k, src); return k; };
 const srcOf = o => o.asset ? ASSETS.get(o.asset) : o.src;
 const nid = () => 'o' + (uidN++).toString(36) + Math.random().toString(36).slice(2, 6);
-const keyOf = p => S.docId + ':' + p.src + ':' + p.idx;
+const keyOf = p => S.docId + ':' + p.src + ':' + p.idx + (p.noWm ? 'w' : '');
 const pageById = id => S.pages.find(p => p.id === id);
 const pageIndex = id => S.pages.findIndex(p => p.id === id);
 const div = (cls) => { const d = document.createElement('div'); if (cls) d.className = cls; return d; };
@@ -960,7 +960,7 @@ const pgCache = new Map(), pgSync = new Map(), runsSync = new Map();
 function getPage(p) {
   const k = keyOf(p);
   if (!pgCache.has(k)) {
-    const pr = S.sources[p.src].pdf.getPage(p.idx + 1).then(pg => { pgSync.set(k, pg); return pg; });
+    const pr = (p.noWm ? wmDocs(p.src).then(w => w.clean) : Promise.resolve(S.sources[p.src].pdf)).then(d => d.getPage(p.idx + 1)).then(pg => { pgSync.set(k, pg); return pg; });
     pgCache.set(k, pr); pr.catch(() => pgCache.delete(k));
   }
   return pgCache.get(k);
@@ -1335,7 +1335,9 @@ el.pages.addEventListener('pointerdown', e => {
       startMove(e, p, o, pt, was);
     } else {
       finishEditing(); deselect();
-      const b = shapeAt(p, pt); if (b) { e.preventDefault(); grabShape(e, p, b, pt); }
+      const b = shapeAt(p, pt), wb = wmAt(p, pt);
+      if (b && !(wb && b.w * b.h > wb.w * wb.h * 0.5)) { e.preventDefault(); grabShape(e, p, b, pt); }
+      else if (wb) { e.preventDefault(); grabWatermark(e, p, wb, pt); }
     }
     return;
   }
@@ -1350,7 +1352,8 @@ el.pages.addEventListener('pointermove', e => {
   if (S.tool !== 'select' || e.buttons) return;
   const old = el.pages.querySelector('.hovbox');
   const pgEl = e.target.closest('.pg'), p = pgEl && !e.target.closest('.obj,.hdl') && pageById(pgEl.dataset.id);
-  const b = p && shapeAt(p, toBase(e, p));
+  const q = p && toBase(e, p), sb = p && shapeAt(p, q), wb = p && wmAt(p, q);
+  const b = sb && !(wb && sb.w * sb.h > wb.w * wb.h * 0.5) ? sb : wb;
   if (!b) { if (old) old.remove(); pgEl && (pgEl.style.cursor = ''); return; }
   const E = pageEls.get(p.id), n = old && old.parentNode === E.ls ? old : div('hovbox');
   if (old && n !== old) old.remove();
@@ -1444,6 +1447,155 @@ function shapeAt(p, pt) {
   }
   return best;
 }
+/* ---- marcas de agua: se separan del contenido para moverlas o borrarlas ---- */
+const WM_RE = /watermark|marca\s*de\s*agua|wasserzeichen|filigrane/i;
+function wmScan(s, isWmBDC, isWmDo) {
+  // recorre el content stream y devuelve los tramos [ini, fin) que son marca de agua
+  const out = [], stack = []; let i = 0, last = 0; const n = s.length;
+  const ws = c => c === 32 || c === 10 || c === 13 || c === 9 || c === 12 || c === 0;
+  const delim = c => '()<>[]{}/%'.includes(String.fromCharCode(c));
+  while (i < n) {
+    const c = s.charCodeAt(i);
+    if (ws(c)) { i++; continue; }
+    if (c === 37) { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; continue; } // %
+    if (c === 40) { let d = 1; i++; while (i < n && d) { const h = s[i]; if (h === '\\') i++; else if (h === '(') d++; else if (h === ')') d--; i++; } continue; }
+    if (c === 60) { if (s[i + 1] === '<') { i += 2; continue; } while (i < n && s[i] !== '>') i++; i++; continue; }
+    if (c === 62) { i += s[i + 1] === '>' ? 2 : 1; continue; }
+    if (c === 91 || c === 93 || c === 123 || c === 125) { i++; continue; }
+    const st = i;
+    if (c === 47) i++;
+    while (i < n && !ws(s.charCodeAt(i)) && !delim(s.charCodeAt(i))) i++;
+    if (i === st) { i++; continue; }
+    const tok = s.slice(st, i);
+    if (c === 47 || /^[-+.\d]/.test(tok) || tok === 'true' || tok === 'false' || tok === 'null') continue; // operando
+    // operador
+    if (tok === 'ID') { const m = /\sEI(?=[\s]|$)/g; m.lastIndex = i; const r = m.exec(s); i = r ? r.index + 3 : n; last = i; continue; }
+    const args = s.slice(last, st);
+    const inWm = stack.some(x => x.wm);
+    if (tok === 'BDC' || tok === 'BMC') stack.push({ start: last, wm: tok === 'BDC' && isWmBDC(args) });
+    else if (tok === 'EMC') { const t = stack.pop(); if (t && t.wm && !stack.some(x => x.wm)) out.push([t.start, i]); }
+    else if (tok === 'Do' && !inWm && isWmDo(args)) out.push([last, i]);
+    last = i;
+  }
+  return out;
+}
+async function wmSplit(bytes) {
+  const L = await ensureLib(), { PDFName, PDFArray, PDFDict, PDFRawStream, PDFRef, decodePDFRawStream } = L;
+  const doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  const look = (d, v) => v instanceof PDFRef ? d.context.lookup(v) : v;
+  const deep = (d, v, k = 0) => {
+    v = look(d, v); if (k > 3 || v == null) return '';
+    if (v instanceof PDFDict) return [...v.entries()].map(([a, b]) => a.toString() + ' ' + deep(d, b, k + 1)).join(' ');
+    if (v instanceof PDFArray) return v.asArray().map(x => deep(d, x, k + 1)).join(' ');
+    return v instanceof PDFRawStream ? deep(d, v.dict, k + 1) : String(v);
+  };
+  const dec = st => { const u = st instanceof PDFRawStream ? decodePDFRawStream(st).decode() : (st.getContents ? st.getContents() : new Uint8Array()); let r = ''; for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return r; };
+  const enc = str => { const u = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; };
+  const pages = doc.getPages(), has = [], todo = [];
+  for (let k = 0; k < pages.length; k++) {
+    const node = pages[k].node, job = { k, annots: null, content: '' };
+    const res = look(doc, node.get(PDFName.of('Resources')));
+    const sub = nm => { const r = res instanceof PDFDict ? look(doc, res.get(PDFName.of(nm))) : null; return r instanceof PDFDict ? r : null; };
+    const props = sub('Properties'), xo = sub('XObject');
+    const nameOf = a => { const m = /\/([^\s\/<>\[\]()]+)\s*$/.exec(a.trim()); return m && PDFName.of(m[1]); };
+    const isWmBDC = a => {
+      if (/^\s*\/Artifact\b/.test(a) && /<</.test(a)) return /\/Watermark\b/.test(a);
+      const nm = nameOf(a); if (!nm || !props) return false;
+      const t = deep(doc, props.get(nm));
+      return (/^\s*\/Artifact\b/.test(a) && /\/Watermark\b/.test(t)) || (/^\s*\/OC\b/.test(a) && WM_RE.test(t));
+    };
+    const isWmDo = a => { const nm = nameOf(a); return !!(nm && xo && /\/Watermark\b|ADBE_CompoundType/.test(deep(doc, xo.get(nm))) && WM_RE.test(deep(doc, xo.get(nm)))); };
+    let found = false;
+    const ann = look(doc, node.get(PDFName.of('Annots')));
+    if (ann instanceof PDFArray) {
+      const all = ann.asArray(), isW = r => { const d = look(doc, r); return d instanceof PDFDict && String(d.get(PDFName.of('Subtype'))) === '/Watermark'; };
+      if (all.some(isW)) {
+        found = true;
+        node.set(PDFName.of('Annots'), doc.context.obj(all.filter(r => !isW(r))));
+        job.annots = all.filter(isW);
+      }
+    }
+    const cs = look(doc, node.get(PDFName.of('Contents')));
+    if (cs) {
+      const str = (cs instanceof PDFArray ? cs.asArray().map(x => look(doc, x)) : [cs]).map(dec).join('\n');
+      const rg = wmScan(str, isWmBDC, isWmDo);
+      if (rg.length) {
+        found = true;
+        let keep = '', last = 0; for (const [a, b] of rg) { keep += str.slice(last, a); last = b; } keep += str.slice(last);
+        node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream(enc(keep))));
+        job.content = rg.map(([a, b]) => 'q\n' + str.slice(a, b) + '\nQ').join('\n');
+      }
+    }
+    has.push(found); todo.push(job);
+  }
+  if (!has.some(Boolean)) return { has };
+  // copia con solo la marca de agua (para poder moverla como imagen)
+  const only = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  only.getPages().forEach((pg, k) => {
+    const j = todo[k], node = pg.node;
+    if (j.annots && j.annots.length) node.set(PDFName.of('Annots'), only.context.obj(j.annots)); else node.delete(PDFName.of('Annots'));
+    node.set(PDFName.of('Contents'), only.context.register(only.context.flateStream(enc(j.content))));
+  });
+  return { has, cleanBytes: await doc.save(), onlyBytes: await only.save() };
+}
+function wmDocs(si) {
+  const src = S.sources[si];
+  if (!src.wm) src.wm = (async () => {
+    const lib = await ensurePdf();
+    const r = await wmSplit(src.bytes);
+    if (!r.has.some(Boolean)) return { has: r.has };
+    const [clean, only] = await Promise.all([r.cleanBytes, r.onlyBytes].map(b => lib.getDocument({ data: b.slice(), isEvalSupported: false }).promise));
+    return { ...r, clean, only };
+  })().catch(() => ({ has: [] }));
+  return src.wm;
+}
+async function wmImage(p) {
+  // la marca de agua sola, sobre fondo transparente, recortada a su tamaño
+  const w = await wmDocs(p.src); if (!w.has[p.idx]) return null;
+  const pg = await w.only.getPage(p.idx + 1), sc = Math.min(3, Math.sqrt(MAXPX / (p.w * p.h)));
+  const vp = pg.getViewport({ scale: sc }), c = document.createElement('canvas');
+  c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  await pg.render({ canvasContext: c.getContext('2d'), viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const cut = document.createElement('canvas'); cut.width = x1 - x0 + 1; cut.height = y1 - y0 + 1;
+  cut.getContext('2d').drawImage(c, -x0, -y0); c.width = c.height = 0;
+  return { x: x0 / sc, y: y0 / sc, w: cut.width / sc, h: cut.height / sc, url: cut.toDataURL('image/png') };
+}
+const wmBox = new Map();
+function wmAt(p, pt) {
+  if (p.noWm || S.sources[p.src].raster) return null;
+  const k = keyOf(p);
+  if (!wmBox.has(k)) { wmBox.set(k, null); wmImage(p).then(r => wmBox.set(k, r)).catch(() => { }); return null; }
+  const b = wmBox.get(k);
+  return b && pt.x >= b.x && pt.y >= b.y && pt.x <= b.x + b.w && pt.y <= b.y + b.h ? b : null;
+}
+async function grabWatermark(e, p, b, pt) {
+  let up = false; const onUp = ev => { if (ev.pointerId === e.pointerId) up = true; };
+  window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+  const snap = snapshot();
+  p.noWm = true;
+  const o = { id: nid(), type: 'image', x: b.x, y: b.y, w: b.w, h: b.h, asset: addAsset(b.url), op: 1, wm: true };
+  p.objects.push(o); pushHist(snap); buildViewer(); setTool('select'); select(p, o); thumbBadge(p);
+  window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
+  toast('Marca de agua separada: arrástrala o bórrala con Supr.');
+  if (!up) startMove(e, p, o, pt, true);
+}
+async function removeAllWatermarks() {
+  if (!S.pages.length) return;
+  toast('Buscando marcas de agua…');
+  const snap = snapshot(); let n = 0;
+  for (const p of S.pages) {
+    if (p.noWm || S.sources[p.src].raster) continue;
+    const w = await wmDocs(p.src); if (w.has[p.idx]) { p.noWm = true; n++; }
+  }
+  if (!n) { toast('No se encontraron marcas de agua reconocibles en este documento.', true); return; }
+  pushHist(snap); buildViewer(); S.pages.forEach(thumbBadge);
+  toast(`Marca de agua quitada en ${n} página${n > 1 ? 's' : ''}.`);
+}
+
 async function grabShape(e, p, b, pt) {
   let up = false; const onUp = ev => { if (ev.pointerId === e.pointerId) up = true; };
   window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
@@ -2547,11 +2699,12 @@ async function buildPdf(list, opt = {}) {
     let page, conv;
     let ld = null;
     if (!src.raster) {
-      if (!libDocs.has(p.src)) {
-        try { libDocs.set(p.src, await PDFDocument.load(src.bytes, { ignoreEncryption: true, updateMetadata: false })); }
-        catch (e) { libDocs.set(p.src, null); }
+      const lk = p.src + (p.noWm ? 'w' : '');
+      if (!libDocs.has(lk)) {
+        try { libDocs.set(lk, await PDFDocument.load(p.noWm ? (await wmDocs(p.src)).cleanBytes : src.bytes, { ignoreEncryption: true, updateMetadata: false })); }
+        catch (e) { libDocs.set(lk, null); }
       }
-      ld = libDocs.get(p.src);
+      ld = libDocs.get(lk);
       if (ld && ld.isEncrypted) ld = null;
     }
     if (ld) {
@@ -3564,7 +3717,7 @@ function newTab() {
 }
 function purgeDocCaches(id) {
   const pref = id + ':';
-  for (const m of [runCache, thumbCache, ocrStore, shapeCache, shapeSync]) for (const k of [...m.keys()]) if (k.startsWith(pref)) m.delete(k);
+  for (const m of [runCache, thumbCache, ocrStore, shapeCache, shapeSync, wmBox]) for (const k of [...m.keys()]) if (k.startsWith(pref)) m.delete(k);
 }
 function closeTab(i) {
   if (i < 0 || i >= DOCS.length) return;
@@ -3779,6 +3932,7 @@ async function openFileMenu() {
     item('image', 'Importar imágenes o Word', 'import') +
     item('merge', 'Unir PDFs', 'merge') +
     item('compress', 'Comprimir PDF', 'compress') +
+    item('whiteout', 'Quitar marcas de agua', 'nowm') +
     '<div class="bssep"></div>' +
     item('lock', 'Quitar contraseña / restricciones', 'unlock') +
     item('lock', 'Recuperar contraseña olvidada', 'recover', 'Archivos propios') +
@@ -3807,6 +3961,7 @@ async function openFileMenu() {
       else if (act === 'import') pickOpen();
       else if (act === 'merge') { el.fileMerge.value = ''; el.fileMerge.click(); }
       else if (act === 'compress') openCompress();
+      else if (act === 'nowm') removeAllWatermarks();
       else if (act === 'print') printDoc();
       else if (act === 'props') docProps();
       else if (act === 'closedoc') closeTab(DACT);
