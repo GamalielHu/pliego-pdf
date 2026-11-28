@@ -1434,7 +1434,7 @@ function pageShapes(p) {
 }
 function shapeAt(p, pt) {
   const list = shapeSync.get(keyOf(p)); if (!list) { pageShapes(p); return null; }
-  const covers = p.objects.filter(o => o.cover).map(o => o.cover);
+  const covers = p.objects.filter(o => o.cover || o.type === 'whiteout').map(o => o.cover || o);
   let best = null;
   for (const b of list) {
     if (pt.x < b.x || pt.y < b.y || pt.x > b.x + b.w || pt.y > b.y + b.h) continue;
@@ -1795,9 +1795,13 @@ function deleteSel() {
   if (S.editing) { S.editing.n.contentEditable = 'false'; S.editing = null; }
   pushHist();
   const { p, o } = s;
-  p.objects = p.objects.filter(x => x !== o);
-  if (o.run) p.used = p.used.filter(k => k !== o.run);
-  S.sel = null; renderObjects(p); refreshRuns(p); renderSel();
+  // si tapaba algo original del PDF (zona recortada, objeto tomado, texto convertido), el original sigue borrado
+  if (o.cover) p.objects[p.objects.indexOf(o)] = { id: o.id, type: 'whiteout', ...pick(o.cover, ['x', 'y', 'w', 'h']), color: o.cover.color, run: o.run };
+  else {
+    p.objects = p.objects.filter(x => x !== o);
+    if (o.run) p.used = p.used.filter(k => k !== o.run);
+  }
+  S.sel = null; renderObjects(p); refreshRuns(p); renderSel(); thumbBadge(p);
 }
 function duplicateSel() {
   const s = selected(); if (!s) return;
