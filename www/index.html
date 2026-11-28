@@ -433,6 +433,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
     <span class="tsep"></span>
     <button class="tool" data-tool="whiteout"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button>
     <button class="tool" data-tool="region"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button>
+    <button class="tool" data-act="cleanannots" title="Quitar sellos, marcas, cuadros de texto y notas"><svg class="ic"><use href="#i-trash"/></svg>Limpiar anotaciones</button>
     <button class="tool" data-act="image"><svg class="ic"><use href="#i-image"/></svg>Imagen</button>
     <button class="tool" data-act="sign"><svg class="ic"><use href="#i-sign"/></svg>Firma</button>
     <span class="tsep"></span>
@@ -1596,6 +1597,131 @@ async function removeAllWatermarks() {
   toast(`Marca de agua quitada en ${n} página${n > 1 ? 's' : ''}.`);
 }
 
+/* ================================================================
+   Limpiar anotaciones (sellos, marcas de agua, cuadros de texto, notas)
+   ================================================================ */
+// Solo actúa sobre el array /Annots de cada página. Una marca FUSIONADA en el
+// content stream (texto o vectores pintados con operadores normales, sin
+// /Artifact /Watermark ni XObject marcado; eso ya lo cubre wmSplit) o pintada
+// dentro de una imagen NO es una anotación: no aparece en /Annots y no se puede
+// quitar así. Para esos casos queda el gancho por coordenadas limpiarZona().
+const ANNOT_CLEAN = new Set(['/Watermark', '/Stamp', '/FreeText', '/Text']);
+
+// Devuelve { bytes|null, per: Map(idx -> nº quitadas), total }.
+// hit(rect, dict) opcional: rect = [x0, y0, x1, y1] en espacio PDF, normalizado.
+async function stripAnnots(bytes, idxs, types = ANNOT_CLEAN, hit = null) {
+  const L = await ensureLib(), { PDFName, PDFArray, PDFDict, PDFRef } = L;
+  const doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  const look = v => v instanceof PDFRef ? doc.context.lookup(v) : v;
+  const sub = d => String(d.get(PDFName.of('Subtype')));
+  const rectOf = d => {
+    const a = look(d.get(PDFName.of('Rect'))); if (!(a instanceof PDFArray)) return null;
+    const [x0, y0, x1, y1] = a.asArray().map(v => { v = look(v); return v && v.asNumber ? v.asNumber() : 0; });
+    return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
+  };
+  const pages = doc.getPages(), per = new Map(); let total = 0;
+  for (const k of idxs) {
+    const node = pages[k] && pages[k].node; if (!node) continue;
+    const arr = look(node.get(PDFName.of('Annots'))); if (!(arr instanceof PDFArray)) continue;
+    const all = arr.asArray(), gone = new Set(); let n = 0;
+    for (const r of all) {
+      const d = look(r);
+      if (d instanceof PDFDict && types.has(sub(d)) && (!hit || hit(rectOf(d), d))) { gone.add(r); n++; }
+    }
+    if (!n) continue;
+    // las ventanas /Popup cuyo /Parent se va también sobran
+    for (const r of all) { const d = look(r); if (d instanceof PDFDict && sub(d) === '/Popup' && gone.has(d.get(PDFName.of('Parent')))) gone.add(r); }
+    const keep = all.filter(r => !gone.has(r));
+    if (keep.length) node.set(PDFName.of('Annots'), doc.context.obj(keep)); else node.delete(PDFName.of('Annots'));
+    for (const r of gone) if (r instanceof PDFRef) doc.context.delete(r);
+    per.set(k, n); total += n;
+  }
+  return { bytes: total ? await doc.save() : null, per, total };
+}
+
+// pageIdxs: índices en S.pages. Crea una fuente nueva con el PDFDocument ya limpio y
+// reapunta solo esas páginas: el resto (duplicadas incluidas) y el historial siguen en
+// la fuente original, así Deshacer/Rehacer funcionan sin tocar nada más.
+async function cleanAnnotations(pageIdxs, opt = {}) {
+  finishEditing();
+  const targets = [...new Set(pageIdxs)].map(i => S.pages[i]).filter(Boolean);
+  const bySrc = new Map();
+  for (const p of targets) {
+    if (S.sources[p.src].raster) continue; // protegido: pdf-lib no puede reescribirlo
+    if (!bySrc.has(p.src)) bySrc.set(p.src, []);
+    bySrc.get(p.src).push(p);
+  }
+  if (!bySrc.size) { toast(targets.length ? 'Documento protegido: quita antes la contraseña.' : 'No hay páginas en ese rango.', true); return 0; }
+  if (!opt.quiet) busy(true, 'Limpiando anotaciones…', `${targets.length} página${targets.length > 1 ? 's' : ''}`);
+  const snap = snapshot(); let total = 0, pages = 0;
+  try {
+    for (const [si, list] of bySrc) {
+      const src = S.sources[si];
+      const r = await stripAnnots(src.bytes, [...new Set(list.map(p => p.idx))], opt.types, opt.hit);
+      if (!r.total) continue;
+      const ns = await openSource(r.bytes, src.name);
+      for (const p of list) {
+        if (!r.per.get(p.idx)) continue;
+        const old = keyOf(p); p.src = ns.i;
+        if (ocrStore.has(old)) ocrStore.set(keyOf(p), ocrStore.get(old));
+        pages++;
+      }
+      total += r.total;
+    }
+  } catch (e) { S.pages = snap; fail(e); return 0; }
+  busy(false);
+  if (!total) {
+    if (!opt.quiet) toast('No hay sellos, marcas ni notas como anotación en esas páginas. Si se sigue viendo, va dentro del contenido: usa Corrector.', true);
+    return 0;
+  }
+  pushHist(snap); buildViewer(); // claves nuevas (keyOf) -> se vuelven a pintar página y miniatura
+  if (!opt.quiet) toast(`${total} anotación${total > 1 ? 'es' : ''} quitada${total > 1 ? 's' : ''} en ${pages} página${pages > 1 ? 's' : ''}.`);
+  return total;
+}
+
+async function openCleanAnnots() {
+  const n = S.pages.length, cur = S.current + 1;
+  const r = await ask({
+    title: 'Limpiar anotaciones',
+    body: `<p class="note">Quita sellos, marcas de agua, cuadros de texto y notas (<i>Watermark, Stamp, FreeText, Text</i>). Déjalo vacío para la página actual (${cur}) o escribe un rango, p. ej. <b>1-3, 7</b>.</p>`,
+    input: { placeholder: `Página ${cur}` },
+    buttons: [{ label: 'Cancelar', value: null }, { label: 'Todo el documento', value: 'all' }, { label: 'Limpiar', value: 'go', primary: true }]
+  });
+  if (!r) return;
+  const txt = (r.input || '').trim();
+  const idxs = r.value === 'all' ? S.pages.map((_, i) => i) : txt ? parseRange(txt, n) : [S.current];
+  if (!idxs.length) { toast('Rango de páginas no válido.', true); return; }
+  await cleanAnnotations(idxs);
+}
+
+// GANCHO por coordenadas, para marcas fusionadas en el contenido o en una imagen.
+// pageIndex: índice en S.pages. rect: {x, y, w, h} en puntos, origen arriba-izquierda,
+// mismo espacio que p.objects (viewport scale 1 de pdf.js, ya con /Rotate aplicado).
+async function limpiarZona(pageIndex, rect, opt = {}) {
+  const p = S.pages[pageIndex]; if (!p || !rect) return null;
+  const vp = (await getPage(p)).getViewport({ scale: 1 });
+  const [ax, ay] = vp.convertToPdfPoint(rect.x, rect.y), [bx, by] = vp.convertToPdfPoint(rect.x + rect.w, rect.y + rect.h);
+  const R = [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)]; // espacio PDF
+  // 1) anotaciones que tocan la zona
+  const annots = await cleanAnnotations([pageIndex], {
+    types: opt.types || ANNOT_CLEAN, quiet: true,
+    hit: a => !!a && !(a[2] < R[0] || a[0] > R[2] || a[3] < R[1] || a[1] > R[3])
+  });
+  // 2) TODO contenido: recorrer el content stream (como wmScan) siguiendo la CTM (q/Q/cm)
+  //    y quitar Tj/TJ, trazados y Do cuyo bbox caiga dentro de R; para imágenes,
+  //    decodificar el XObject y rellenar los píxeles de R. Devolver los bytes nuevos
+  //    y reapuntar p.src igual que en cleanAnnotations().
+  // Mientras tanto, opt.cover tapa la zona con un objeto Corrector (se exporta opaco).
+  if (opt.cover) {
+    let color = opt.color || '#ffffff';
+    if (!opt.color && S.style.whiteout.auto) { try { color = sampleColors(p, rect).bg || color; } catch (e) { } }
+    pushHist();
+    p.objects.push({ id: nid(), type: 'whiteout', x: rect.x, y: rect.y, w: rect.w, h: rect.h, color });
+    renderObjects(p); thumbBadge(p);
+  }
+  return { pdfRect: R, annots };
+}
+
 async function grabShape(e, p, b, pt) {
   let up = false; const onUp = ev => { if (ev.pointerId === e.pointerId) up = true; };
   window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
@@ -2118,6 +2244,7 @@ el.tools.addEventListener('click', e => {
   else if (a === 'sign') { finishEditing(); openSignature(); }
   else if (a === 'ocr') openOcrMenu(b);
   else if (a === 'search') openSearch(b);
+  else if (a === 'cleanannots') openCleanAnnots();
 });
 
 function currentPage() { return S.pages[S.current] || S.pages[0]; }
