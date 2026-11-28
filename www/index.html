@@ -434,6 +434,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
     <button class="tool" data-tool="whiteout"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button>
     <button class="tool" data-tool="region"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button>
     <button class="tool" data-act="cleanannots" title="Quitar sellos, marcas, cuadros de texto y notas"><svg class="ic"><use href="#i-trash"/></svg>Limpiar anotaciones</button>
+    <button class="tool" data-act="quitarcolor" title="Ocultar una marca de un color (p. ej. «SIMULACIÓN» en rojo) sin tocar el texto de encima"><svg class="ic"><use href="#i-filter"/></svg>Quitar color</button>
     <button class="tool" data-act="image"><svg class="ic"><use href="#i-image"/></svg>Imagen</button>
     <button class="tool" data-act="sign"><svg class="ic"><use href="#i-sign"/></svg>Firma</button>
     <span class="tsep"></span>
@@ -1642,7 +1643,7 @@ async function stripAnnots(bytes, idxs, types = ANNOT_CLEAN, hit = null) {
 // pageIdxs: índices en S.pages. Crea una fuente nueva con el PDFDocument ya limpio y
 // reapunta solo esas páginas: el resto (duplicadas incluidas) y el historial siguen en
 // la fuente original, así Deshacer/Rehacer funcionan sin tocar nada más.
-async function cleanAnnotations(pageIdxs, opt = {}) {
+async function rewritePages(pageIdxs, fn, opt = {}) {
   finishEditing();
   const targets = [...new Set(pageIdxs)].map(i => S.pages[i]).filter(Boolean);
   const bySrc = new Map();
@@ -1652,12 +1653,12 @@ async function cleanAnnotations(pageIdxs, opt = {}) {
     bySrc.get(p.src).push(p);
   }
   if (!bySrc.size) { toast(targets.length ? 'Documento protegido: quita antes la contraseña.' : 'No hay páginas en ese rango.', true); return 0; }
-  if (!opt.quiet) busy(true, 'Limpiando anotaciones…', `${targets.length} página${targets.length > 1 ? 's' : ''}`);
+  if (!opt.quiet) busy(true, opt.busy || 'Procesando…', `${targets.length} página${targets.length > 1 ? 's' : ''}`);
   const snap = snapshot(); let total = 0, pages = 0;
   try {
     for (const [si, list] of bySrc) {
       const src = S.sources[si];
-      const r = await stripAnnots(src.bytes, [...new Set(list.map(p => p.idx))], opt.types, opt.hit);
+      const r = await fn(src.bytes, [...new Set(list.map(p => p.idx))]);
       if (!r.total) continue;
       const ns = await openSource(r.bytes, src.name);
       for (const p of list) {
@@ -1670,13 +1671,17 @@ async function cleanAnnotations(pageIdxs, opt = {}) {
     }
   } catch (e) { S.pages = snap; fail(e); return 0; }
   busy(false);
-  if (!total) {
-    if (!opt.quiet) toast('No hay sellos, marcas ni notas como anotación en esas páginas. Si se sigue viendo, va dentro del contenido: usa Corrector.', true);
-    return 0;
-  }
+  if (!total) { if (!opt.quiet && opt.none) toast(opt.none, true); return 0; }
   pushHist(snap); buildViewer(); // claves nuevas (keyOf) -> se vuelven a pintar página y miniatura
-  if (!opt.quiet) toast(`${total} anotación${total > 1 ? 'es' : ''} quitada${total > 1 ? 's' : ''} en ${pages} página${pages > 1 ? 's' : ''}.`);
+  if (!opt.quiet && opt.ok) toast(opt.ok(total, pages));
   return total;
+}
+function cleanAnnotations(pageIdxs, opt = {}) {
+  return rewritePages(pageIdxs, (bytes, ix) => stripAnnots(bytes, ix, opt.types, opt.hit), {
+    quiet: opt.quiet, busy: 'Limpiando anotaciones…',
+    none: 'No hay sellos, marcas ni notas como anotación en esas páginas. Si se sigue viendo, va dentro del contenido: prueba «Quitar color».',
+    ok: (t, p) => `${t} anotación${t > 1 ? 'es' : ''} quitada${t > 1 ? 's' : ''} en ${p} página${p > 1 ? 's' : ''}.`
+  });
 }
 
 async function openCleanAnnots() {
@@ -1692,6 +1697,215 @@ async function openCleanAnnots() {
   const idxs = r.value === 'all' ? S.pages.map((_, i) => i) : txt ? parseRange(txt, n) : [S.current];
   if (!idxs.length) { toast('Rango de páginas no válido.', true); return; }
   await cleanAnnotations(idxs);
+}
+
+/* ================================================================
+   Quitar color (marcas tipo «SIMULACIÓN» pintadas dentro del contenido)
+   ================================================================ */
+// Recorre el content stream de la página (y de sus Form XObject) siguiendo el estado
+// gráfico. Lo que se pinta en el color elegido se vuelve invisible SIN borrar nada más:
+//  - texto (Tj, TJ, ', "): se envuelve con «3 Tr … Tr» (modo invisible), así no se mueve el resto;
+//  - trazados (f, S, B…): el operador de pintura se cambia por «n» (o solo se deja la otra mitad).
+// Para no tocar otros elementos rojos legítimos de la hoja, por defecto (opt.soloMarcas)
+// solo cuenta lo que además es SEMITRANSPARENTE (/ca o /CA < 1 en el ExtGState) o está
+// GIRADO (texto o trazado en diagonal), que es como se dibujan las marcas de agua.
+// Las imágenes (fotos, escaneos) no se tocan: una marca dentro de una imagen necesita
+// trabajar con píxeles (ver limpiarZona()).
+const rgbHsv = ([r, g, b]) => {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  return { h, s: mx ? d / mx : 0, v: mx };
+};
+function colorMatcher(hex, tol = 30) {
+  const t = rgbHsv(hexToRgb(hex).map(x => x / 255));
+  return c => {
+    if (!c) return false;
+    const q = rgbHsv(c); if (q.s < 0.18 || q.v < 0.25) return false; // negros, grises y blancos nunca
+    const dh = Math.abs(q.h - t.h); return Math.min(dh, 360 - dh) <= tol;
+  };
+}
+const CS_N = { G: 1, RGB: 3, CMYK: 4 };
+function toRgb(cs, v) {
+  if (!v || !v.length) return null;
+  const k = cs && CS_N[cs] ? cs : v.length === 1 ? 'G' : v.length === 3 ? 'RGB' : v.length === 4 ? 'CMYK' : null;
+  if (k === 'G') return [v[0], v[0], v[0]];
+  if (k === 'RGB' && v.length >= 3) return v.slice(0, 3);
+  if (k === 'CMYK' && v.length >= 4) { const [c, m, y, kk] = v; return [(1 - c) * (1 - kk), (1 - m) * (1 - kk), (1 - y) * (1 - kk)]; }
+  return null;
+}
+const mmul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+const girado = m => Math.abs(m[1]) > 0.05 * Math.hypot(m[0], m[1]) + 1e-6;
+
+// s: content stream ya decodificado (latin1). ctx: { match(rgb), soloMarcas, csOf(nombre), alphaOf(nombre)->{ca,CA}, form(nombre, G) }
+// Devuelve { out, n } con el stream editado y cuántas operaciones se ocultaron.
+function colorScan(s, ctx, G0) {
+  const n = s.length, ed = [];
+  const ws = c => c === 32 || c === 10 || c === 13 || c === 9 || c === 12 || c === 0;
+  const delim = c => '()<>[]{}/%'.includes(String.fromCharCode(c));
+  const skipStr = i => { let d = 1; i++; while (i < n && d) { const h = s[i]; if (h === '\\') i++; else if (h === '(') d++; else if (h === ')') d--; i++; } return i; };
+  const skipHex = i => { while (i < n && s[i] !== '>') i++; return i + 1; };
+  const G = G0 ? { ...G0, fill: G0.fill.slice(), stroke: G0.stroke.slice(), ctm: G0.ctm.slice() } : { fcs: 'G', fill: [0], scs: 'G', stroke: [0], tr: 0, ca: 1, CA: 1, ctm: [1, 0, 0, 1, 0, 0] };
+  const stack = []; let tm = [1, 0, 0, 1, 0, 0], cnt = 0, ops = [], a0 = -1, i = 0;
+  const marca = (alpha, rot) => !ctx.soloMarcas || alpha < 0.999 || rot;
+  const fillHit = rot => ctx.match(toRgb(G.fcs, G.fill)) && marca(G.ca, rot);
+  const strokeHit = rot => ctx.match(toRgb(G.scs, G.stroke)) && marca(G.CA, rot);
+  const csName = o => { const v = o && o.v; if (v === '/DeviceRGB' || v === '/RGB') return 'RGB'; if (v === '/DeviceGray' || v === '/G') return 'G'; if (v === '/DeviceCMYK' || v === '/CMYK') return 'CMYK'; if (v === '/Pattern') return 'P'; return (ctx.csOf && v && ctx.csOf(v.slice(1))) || '?'; };
+  const ini = cs => cs === 'CMYK' ? [0, 0, 0, 1] : cs === 'RGB' ? [0, 0, 0] : [0];
+  while (i < n) {
+    const c = s.charCodeAt(i);
+    if (ws(c)) { i++; continue; }
+    if (c === 37) { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
+    if (a0 < 0) a0 = i;
+    if (c === 40) { i = skipStr(i); ops.push({ t: 's' }); continue; }
+    if (c === 91 || (c === 60 && s[i + 1] === '<')) { // arreglo o diccionario, balanceado
+      let d = 0;
+      while (i < n) {
+        const h = s.charCodeAt(i);
+        if (h === 40) { i = skipStr(i); continue; }
+        if (h === 91) { d++; i++; } else if (h === 93) { d--; i++; }
+        else if (h === 60 && s[i + 1] === '<') { d++; i += 2; } else if (h === 62 && s[i + 1] === '>') { d--; i += 2; }
+        else if (h === 60) i = skipHex(i); else i++;
+        if (!d) break;
+      }
+      ops.push({ t: 'a' }); continue;
+    }
+    if (c === 60) { i = skipHex(i); ops.push({ t: 's' }); continue; }
+    if (c === 93 || c === 62 || c === 123 || c === 125) { i++; continue; }
+    const st = i; if (c === 47) i++;
+    while (i < n && !ws(s.charCodeAt(i)) && !delim(s.charCodeAt(i))) i++;
+    if (i === st) { i++; continue; }
+    const tok = s.slice(st, i);
+    if (c === 47) { ops.push({ t: 'n', v: tok }); continue; }
+    if (/^[-+.\d]/.test(tok)) { ops.push({ t: 'f', v: parseFloat(tok) }); continue; }
+    if (tok === 'true' || tok === 'false' || tok === 'null') { ops.push({ t: 'k' }); continue; }
+    // ---- operador ----
+    const args = a0, end = i, num = ops.filter(o => o.t === 'f').map(o => o.v), names = ops.filter(o => o.t === 'n');
+    ops = []; a0 = -1;
+    switch (tok) {
+      case 'BI': { const m = /\sEI(?=\s|$)/g; m.lastIndex = i; const r = m.exec(s); i = r ? r.index + 3 : n; break; }
+      case 'q': stack.push({ ...G, fill: G.fill.slice(), stroke: G.stroke.slice(), ctm: G.ctm.slice() }); break;
+      case 'Q': if (stack.length) Object.assign(G, stack.pop()); break;
+      case 'cm': if (num.length === 6) G.ctm = mmul(num, G.ctm); break;
+      case 'g': G.fcs = 'G'; G.fill = num; break;
+      case 'G': G.scs = 'G'; G.stroke = num; break;
+      case 'rg': G.fcs = 'RGB'; G.fill = num; break;
+      case 'RG': G.scs = 'RGB'; G.stroke = num; break;
+      case 'k': G.fcs = 'CMYK'; G.fill = num; break;
+      case 'K': G.scs = 'CMYK'; G.stroke = num; break;
+      case 'cs': G.fcs = csName(names[0]); G.fill = ini(G.fcs); break;
+      case 'CS': G.scs = csName(names[0]); G.stroke = ini(G.scs); break;
+      case 'sc': case 'scn': if (names.length) G.fcs = 'P'; else G.fill = num; break;
+      case 'SC': case 'SCN': if (names.length) G.scs = 'P'; else G.stroke = num; break;
+      case 'gs': { const a = names[0] && ctx.alphaOf ? ctx.alphaOf(names[0].v.slice(1)) : null; if (a) { if (a.ca != null) G.ca = a.ca; if (a.CA != null) G.CA = a.CA; } break; }
+      case 'Tr': G.tr = num[0] | 0; break;
+      case 'BT': tm = [1, 0, 0, 1, 0, 0]; break;
+      case 'Tm': if (num.length === 6) tm = num; break;
+      case 'Tj': case 'TJ': case "'": case '"': {
+        const md = G.tr & 3; if (md === 3 || G.tr >= 7) break;
+        const rot = girado(mmul(tm, G.ctm));
+        const hit = md === 0 ? fillHit(rot) : md === 1 ? strokeHit(rot) : fillHit(rot) && strokeHit(rot);
+        if (hit) { ed.push([args, args, '3 Tr '], [end, end, ' ' + G.tr + ' Tr']); cnt++; }
+        break;
+      }
+      case 'f': case 'F': case 'f*': case 'S': case 's': case 'B': case 'B*': case 'b': case 'b*': {
+        const rot = girado(G.ctm), fl = /^[fFBb]/.test(tok), sk = /^[SsBb]/.test(tok);
+        const fh = fl && fillHit(rot), sh = sk && strokeHit(rot);
+        let rep = null;
+        if ((!fl || fh) && (!sk || sh)) rep = 'n';
+        else if (fh) rep = tok[0] === 'b' ? 's' : 'S';          // queda solo el contorno
+        else if (sh) rep = tok[0] === 'b' ? 'h ' + (tok.endsWith('*') ? 'f*' : 'f') : (tok.endsWith('*') ? 'f*' : 'f'); // queda solo el relleno
+        if (rep) { ed.push([st, end, rep]); cnt++; }
+        break;
+      }
+      case 'Do': if (names[0] && ctx.form) cnt += ctx.form(names[0].v.slice(1), G) || 0; break;
+    }
+  }
+  if (!ed.length) return { out: s, n: cnt };
+  ed.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  let out = '', last = 0; for (const [a, b, t] of ed) { out += s.slice(last, a) + t; last = b; } out += s.slice(last);
+  return { out, n: cnt };
+}
+
+async function stripColor(bytes, idxs, opt) {
+  const L = await ensureLib(), { PDFName, PDFArray, PDFDict, PDFRawStream, PDFRef, PDFNumber, decodePDFRawStream } = L;
+  const doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  const look = v => v instanceof PDFRef ? doc.context.lookup(v) : v;
+  const dec = st => { const u = st instanceof PDFRawStream ? decodePDFRawStream(st).decode() : (st.getContents ? st.getContents() : new Uint8Array()); let r = ''; for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return r; };
+  const enc = str => { const u = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; };
+  const match = colorMatcher(opt.color, opt.tol);
+  const sub = (res, nm) => { const r = res instanceof PDFDict ? look(res.get(PDFName.of(nm))) : null; return r instanceof PDFDict ? r : null; };
+  const done = new Map(); // ref del Form -> nº ocultadas (cada Form se procesa una vez)
+  const ctxFor = res => ({
+    match, soloMarcas: opt.soloMarcas !== false,
+    csOf: nm => { const d = sub(res, 'ColorSpace'); let v = d && look(d.get(PDFName.of(nm))); if (v instanceof PDFArray) v = look(v.get(0)); const t = String(v || ''); return t === '/DeviceRGB' || t === '/CalRGB' || t === '/Lab' ? 'RGB' : t === '/DeviceGray' || t === '/CalGray' ? 'G' : t === '/DeviceCMYK' ? 'CMYK' : t === '/ICCBased' ? null : t === '/Pattern' ? 'P' : '?'; },
+    alphaOf: nm => { const d = sub(res, 'ExtGState'), g = d && look(d.get(PDFName.of(nm))); if (!(g instanceof PDFDict)) return null; const num = k => { const v = look(g.get(PDFName.of(k))); return v instanceof PDFNumber ? v.asNumber() : null; }; return { ca: num('ca'), CA: num('CA') }; },
+    form: (nm, G) => {
+      const xo = sub(res, 'XObject'), ref = xo && xo.get(PDFName.of(nm)), st = look(ref);
+      if (!(st instanceof PDFRawStream) || String(st.dict.get(PDFName.of('Subtype'))) !== '/Form') return 0;
+      if (ref instanceof PDFRef && done.has(ref)) return done.get(ref);
+      if (ref instanceof PDFRef) done.set(ref, 0);
+      const fres = look(st.dict.get(PDFName.of('Resources'))) || res;
+      const m = look(st.dict.get(PDFName.of('Matrix')));
+      const G2 = m instanceof PDFArray ? { ...G, ctm: mmul(m.asArray().map(v => look(v).asNumber ? look(v).asNumber() : 0), G.ctm) } : G;
+      const r = colorScan(dec(st), ctxFor(fres), G2);
+      if (r.n && ref instanceof PDFRef) {
+        const ns = doc.context.flateStream(enc(r.out));
+        for (const [k, v] of st.dict.entries()) { const key = k.toString(); if (key !== '/Filter' && key !== '/DecodeParms' && key !== '/Length') ns.dict.set(k, v); }
+        doc.context.assign(ref, ns);
+      }
+      if (ref instanceof PDFRef) done.set(ref, r.n);
+      return r.n;
+    }
+  });
+  const pages = doc.getPages(), per = new Map(); let total = 0;
+  for (const k of idxs) {
+    const pg = pages[k]; if (!pg) continue;
+    const node = pg.node, cs = look(node.get(PDFName.of('Contents'))); if (!cs) continue;
+    const str = (cs instanceof PDFArray ? cs.asArray().map(look) : [cs]).map(dec).join('\n');
+    const r = colorScan(str, ctxFor(look(node.get(PDFName.of('Resources')))));
+    if (!r.n) continue;
+    node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream(enc(r.out))));
+    per.set(k, r.n); total += r.n;
+  }
+  return { bytes: total ? await doc.save() : null, per, total };
+}
+
+let qcLast = { color: '#e03030', tol: 30, solo: true };
+function askColor() {
+  return new Promise(resolve => {
+    const cur = S.current + 1, sc = div('scrim');
+    sc.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><header><h2>Quitar color</h2></header><div class="body">
+      <p class="note">Oculta el texto y las formas pintadas en ese color, por ejemplo una marca «SIMULACIÓN» roja, sin tocar el texto negro de encima. Las fotos y escaneos no cambian. Se puede deshacer con Ctrl+Z.</p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Color <input type="color" id="qcCol" value="${qcLast.color}" style="width:44px;height:32px;border:0;padding:0;background:none">
+        ${'EyeDropper' in window ? '<button class="btn" id="qcPick">Tomar de la página</button>' : ''}
+        <span class="note">Tolerancia</span><input type="range" id="qcTol" min="10" max="60" value="${qcLast.tol}"></div>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="qcSolo" ${qcLast.solo ? 'checked' : ''}><span>Solo marcas de agua: lo semitransparente o en diagonal <span class="note">(recomendado, respeta el resto de cosas de ese color)</span></span></label>
+      <input class="txt" id="qcRng" placeholder="Página ${cur} (o un rango: 1-3, 7)">
+      </div><footer><button class="btn" data-v="">Cancelar</button><button class="btn" data-v="all">Todo el documento</button><button class="btn primary" data-v="go">Quitar</button></footer></div>`;
+    document.body.appendChild(sc);
+    const done = v => {
+      const r = v ? { value: v, color: $('#qcCol', sc).value, tol: +$('#qcTol', sc).value, solo: $('#qcSolo', sc).checked, range: $('#qcRng', sc).value } : null;
+      sc.remove(); resolve(r);
+    };
+    sc.addEventListener('click', async e => {
+      if (e.target.id === 'qcPick') { try { const r = await new EyeDropper().open(); $('#qcCol', sc).value = r.sRGBHex.slice(0, 7); } catch (er) { } return; }
+      const b = e.target.closest('button[data-v]'); if (b) done(b.dataset.v || null); else if (e.target === sc) done(null);
+    });
+    sc.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); if (e.key === 'Enter' && e.target.id === 'qcRng') done('go'); });
+    setTimeout(() => $('#qcRng', sc).focus(), 30);
+  });
+}
+async function openQuitarColor() {
+  const r = await askColor(); if (!r) return;
+  qcLast = { color: r.color, tol: r.tol, solo: r.solo };
+  const txt = r.range.trim();
+  const idxs = r.value === 'all' ? S.pages.map((_, i) => i) : txt ? parseRange(txt, S.pages.length) : [S.current];
+  if (!idxs.length) { toast('Rango de páginas no válido.', true); return; }
+  await rewritePages(idxs, (bytes, ix) => stripColor(bytes, ix, { color: r.color, tol: r.tol, soloMarcas: r.solo }), {
+    busy: 'Quitando color…',
+    none: r.solo ? 'No encontré marcas semitransparentes o en diagonal de ese color. Prueba a desmarcar «Solo marcas de agua» o a subir la tolerancia.' : 'No hay texto ni formas de ese color en esas páginas. Si se ve, es parte de una imagen.',
+    ok: (t, p) => `${t} elemento${t > 1 ? 's' : ''} de ese color ocultado${t > 1 ? 's' : ''} en ${p} página${p > 1 ? 's' : ''}.`
+  });
 }
 
 // GANCHO por coordenadas, para marcas fusionadas en el contenido o en una imagen.
@@ -2245,6 +2459,7 @@ el.tools.addEventListener('click', e => {
   else if (a === 'ocr') openOcrMenu(b);
   else if (a === 'search') openSearch(b);
   else if (a === 'cleanannots') openCleanAnnots();
+  else if (a === 'quitarcolor') openQuitarColor();
 });
 
 function currentPage() { return S.pages[S.current] || S.pages[0]; }
