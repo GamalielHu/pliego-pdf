@@ -79,6 +79,27 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .tool.on .ic{stroke-width:2}
 .tsep{width:1px;background:var(--line);margin:8px 4px;flex:none}
 
+
+/* cinta de opciones */
+#ribbon{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+#rtabs{display:flex;align-items:flex-end;gap:2px;padding:6px max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+#rtabs::-webkit-scrollbar{display:none}
+#rtabs #fileBtn{height:28px;margin:0 6px 4px 0}
+.rtab{height:30px;padding:0 14px;border-radius:8px 8px 0 0;color:var(--muted);font:500 13px var(--f-ui);white-space:nowrap;flex:none;border:1px solid transparent;border-bottom:0;margin-bottom:-1px}
+.rtab:hover{color:var(--ink);background:var(--accent-soft)}
+.rtab[aria-selected="true"]{color:var(--accent);background:var(--surface);border-color:var(--line);font-weight:600;box-shadow:inset 0 2px 0 var(--accent)}
+#tools{display:block;background:var(--surface);padding:4px max(8px,env(safe-area-inset-right,0px)) 2px max(8px,env(safe-area-inset-left,0px))}
+.rpanel{display:flex;align-items:stretch;gap:4px;min-width:min-content}
+.rpanel[hidden]{display:none}
+.rgrp{display:flex;flex-direction:column;align-items:stretch;flex:none}
+.rgrp-b{display:flex;align-items:stretch;gap:2px}
+.rgrp-l{text-align:center;font:500 10.5px var(--f-ui);color:var(--muted);letter-spacing:.02em;padding:1px 0 2px;white-space:nowrap}
+.rsep{width:1px;background:var(--line);margin:4px 4px 6px;flex:none}
+#tools .tool[hidden]{display:none}
+#statusbar{display:flex;align-items:center;height:24px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));background:var(--panel);border-top:1px solid var(--line);flex:none;min-width:0}
+#viewer-status-hint{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){ .rgrp-l{display:none} .rsep{margin:6px 2px} #statusbar{display:none} }
+
 /* contextual props */
 #props{display:flex;align-items:center;gap:10px;min-height:46px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none;
   padding:5px max(12px,env(safe-area-inset-right,0px)) 5px max(12px,env(safe-area-inset-left,0px))}
@@ -389,7 +410,6 @@ input[type=range]{width:96px;accent-color:var(--accent)}
 <div id="app">
   <header id="top">
     <button id="bSide" class="ib" title="Miniaturas de páginas" aria-label="Mostrar u ocultar miniaturas"><svg class="ic"><use href="#i-side"/></svg></button>
-    <button id="fileBtn" title="Menú Archivo"><svg class="ic"><use href="#i-file"/></svg><span class="hide-s">Archivo</span></button>
     <div class="brand">
       <svg class="mark" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2h13l7 7v18a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1z" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"/><path d="M16 2v7h7" fill="none" stroke="var(--ink)" stroke-width="1.6"/><path d="M6.5 14h12M6.5 18h12M6.5 22h7" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg>
       <span>Pliego</span>
@@ -408,41 +428,21 @@ input[type=range]{width:96px;accent-color:var(--accent)}
     <div class="grp pagenav">
       <input id="pgIn" inputmode="numeric" aria-label="Página actual" value="0"><span>/&nbsp;<span id="pgCount">0</span>&nbsp;</span>
     </div>
-    <button id="bOrg" class="btn" title="Organizar páginas"><svg class="ic"><use href="#i-grid"/></svg><span class="lbl">Organizar</span></button>
-    <button id="bMerge" class="ib hide-s" title="Unir PDFs" aria-label="Unir PDFs"><svg class="ic"><use href="#i-merge"/></svg></button>
-    <button id="bCompress" class="ib hide-s" title="Comprimir PDF" aria-label="Comprimir PDF"><svg class="ic"><use href="#i-compress"/></svg></button>
-    <button id="bPrint" class="ib" title="Imprimir (Ctrl+P)" aria-label="Imprimir"><svg class="ic"><use href="#i-print"/></svg></button>
-    <button id="bOpen" class="ib" title="Abrir archivo" aria-label="Abrir archivo"><svg class="ic"><use href="#i-open"/></svg></button>
-    <button id="bSave" class="btn" title="Guardar (Ctrl+S)" hidden><svg class="ic"><use href="#i-save"/></svg><span class="lbl">Guardar</span></button>
     <button id="bExport" class="btn primary" title="Exportar"><svg class="ic"><use href="#i-down"/></svg><span class="lbl">Exportar</span></button>
   </header>
 
   <div id="tabbar" hidden></div>
 
-  <nav id="tools" aria-label="Herramientas">
-    <button class="tool on" data-tool="select"><svg class="ic"><use href="#i-select"/></svg>Seleccionar</button>
-    <button class="tool" data-tool="textedit"><svg class="ic"><use href="#i-textedit"/></svg>Editar texto</button>
-    <button class="tool" data-tool="text"><svg class="ic"><use href="#i-text"/></svg>Texto</button>
-    <button class="tool" data-tool="highlight"><svg class="ic"><use href="#i-highlight"/></svg>Resaltar</button>
-    <button class="tool" data-tool="pen"><svg class="ic"><use href="#i-pen"/></svg>Lápiz</button>
-    <span class="tsep"></span>
-    <button class="tool" data-tool="rect"><svg class="ic"><use href="#i-rect"/></svg>Rectángulo</button>
-    <button class="tool" data-tool="ellipse"><svg class="ic"><use href="#i-ellipse"/></svg>Elipse</button>
-    <button class="tool" data-tool="line"><svg class="ic"><use href="#i-line"/></svg>Línea</button>
-    <button class="tool" data-tool="arrow"><svg class="ic"><use href="#i-arrow"/></svg>Flecha</button>
-    <span class="tsep"></span>
-    <button class="tool" data-tool="whiteout"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button>
-    <button class="tool" data-tool="region"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button>
-    <button class="tool" data-act="cleanannots" title="Quitar sellos, marcas, cuadros de texto y notas"><svg class="ic"><use href="#i-trash"/></svg>Limpiar anotaciones</button>
-    <button class="tool" data-act="quitarcolor" title="Ocultar una marca de un color (p. ej. «SIMULACIÓN» en rojo) sin tocar el texto de encima"><svg class="ic"><use href="#i-filter"/></svg>Quitar color</button>
-    <button class="tool" data-act="image"><svg class="ic"><use href="#i-image"/></svg>Imagen</button>
-    <button class="tool" data-act="sign"><svg class="ic"><use href="#i-sign"/></svg>Firma</button>
-    <span class="tsep"></span>
-    <button class="tool" data-act="ocr"><svg class="ic"><use href="#i-ocr"/></svg>OCR</button>
-    <button class="tool" data-act="search"><svg class="ic"><use href="#i-search"/></svg>Buscar</button>
-    <span class="tsep"></span>
-    <label class="tool" title="Filtro de página (vista y exportación)"><svg class="ic"><use href="#i-filter"/></svg><select id="pgFilter" aria-label="Filtro de página"><option value="none">Sin filtro</option><option value="gray">Escala de grises</option><option value="scan">Documento escaneado</option><option value="invert">Modo oscuro</option><option value="color">Ajuste de color</option></select></label>
-  </nav>
+  <div id="ribbon">
+    <div id="rtabs" role="tablist" aria-label="Cinta de opciones"><button id="fileBtn" data-hint="Archivo: nuevo, abrir, guardar, exportar, recientes y propiedades" title="Menú Archivo"><svg class="ic"><use href="#i-file"/></svg><span>Archivo</span></button><button class="rtab" role="tab" data-rtab="inicio" aria-selected="false">Inicio</button><button class="rtab" role="tab" data-rtab="editar" aria-selected="false">Editar</button><button class="rtab" role="tab" data-rtab="comentar" aria-selected="false">Comentar</button><button class="rtab" role="tab" data-rtab="organizar" aria-selected="false">Organizar</button><button class="rtab" role="tab" data-rtab="proteger" aria-selected="false">Proteger</button></div>
+    <nav id="tools" aria-label="Herramientas">
+      <div class="rpanel" data-panel="inicio" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOpen" data-free data-hint="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)" title="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)"><svg class="ic"><use href="#i-open"/></svg>Abrir</button><button class="tool" id="bSave" data-free data-hint="Guardar sobre el mismo archivo (Ctrl+S)" title="Guardar sobre el mismo archivo (Ctrl+S)" hidden><svg class="ic"><use href="#i-save"/></svg>Guardar</button><button class="tool" id="bPrint" data-free data-hint="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)" title="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)"><svg class="ic"><use href="#i-print"/></svg>Imprimir</button></div><div class="rgrp-l">Archivo</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="select" data-hint="Seleccionar: toca un objeto para moverlo, cambiar su tamaño o borrarlo (V)" title="Seleccionar: toca un objeto para moverlo, cambiar su tamaño o borrarlo (V)"><svg class="ic"><use href="#i-select"/></svg>Seleccionar</button><button class="tool" data-act="search" data-hint="Buscar texto en todo el documento (Ctrl+F)" title="Buscar texto en todo el documento (Ctrl+F)"><svg class="ic"><use href="#i-search"/></svg>Buscar</button></div><div class="rgrp-l">Herramientas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><label class="tool" data-hint="Filtro de página: cambia cómo se ve y cómo se exporta (grises, escaneado, modo oscuro)" title="Filtro de página (vista y exportación)"><svg class="ic"><use href="#i-filter"/></svg><select id="pgFilter" aria-label="Filtro de página"><option value="none">Sin filtro</option><option value="gray">Escala de grises</option><option value="scan">Documento escaneado</option><option value="invert">Modo oscuro</option><option value="color">Ajuste de color</option></select></label></div><div class="rgrp-l">Vista</div></div></div>
+      <div class="rpanel" data-panel="editar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="textedit" data-hint="Editar texto: toca una palabra o línea del PDF para cambiarla (E)" title="Editar texto: toca una palabra o línea del PDF para cambiarla (E)"><svg class="ic"><use href="#i-textedit"/></svg>Editar texto</button><button class="tool" data-tool="text" data-hint="Texto: toca la página para escribir un texto nuevo (T)" title="Texto: toca la página para escribir un texto nuevo (T)"><svg class="ic"><use href="#i-text"/></svg>Texto</button></div><div class="rgrp-l">Texto</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="image" data-hint="Imagen: inserta una foto o logo en la página actual" title="Imagen: inserta una foto o logo en la página actual"><svg class="ic"><use href="#i-image"/></svg>Imagen</button><button class="tool" data-tool="region" data-hint="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)" title="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button><button class="tool" data-tool="whiteout" data-hint="Corrector: arrastra para tapar con el color del fondo (W)" title="Corrector: arrastra para tapar con el color del fondo (W)"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button></div><div class="rgrp-l">Contenido</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="ocr" data-hint="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo" title="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo"><svg class="ic"><use href="#i-ocr"/></svg>OCR</button></div><div class="rgrp-l">Reconocer</div></div></div>
+      <div class="rpanel" data-panel="comentar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="highlight" data-hint="Resaltar: arrastra sobre el texto para marcarlo (H)" title="Resaltar: arrastra sobre el texto para marcarlo (H)"><svg class="ic"><use href="#i-highlight"/></svg>Resaltar</button><button class="tool" data-tool="pen" data-hint="Lápiz: dibuja a mano alzada (P)" title="Lápiz: dibuja a mano alzada (P)"><svg class="ic"><use href="#i-pen"/></svg>Lápiz</button></div><div class="rgrp-l">Marcar</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="rect" data-hint="Rectángulo: arrastra para dibujar un recuadro (R)" title="Rectángulo: arrastra para dibujar un recuadro (R)"><svg class="ic"><use href="#i-rect"/></svg>Rectángulo</button><button class="tool" data-tool="ellipse" data-hint="Elipse: arrastra para dibujar un círculo u óvalo" title="Elipse: arrastra para dibujar un círculo u óvalo"><svg class="ic"><use href="#i-ellipse"/></svg>Elipse</button><button class="tool" data-tool="line" data-hint="Línea: arrastra para trazar una línea recta" title="Línea: arrastra para trazar una línea recta"><svg class="ic"><use href="#i-line"/></svg>Línea</button><button class="tool" data-tool="arrow" data-hint="Flecha: arrastra para señalar algo" title="Flecha: arrastra para señalar algo"><svg class="ic"><use href="#i-arrow"/></svg>Flecha</button></div><div class="rgrp-l">Formas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="sign" data-hint="Firma: dibuja o carga tu firma y colócala en la página" title="Firma: dibuja o carga tu firma y colócala en la página"><svg class="ic"><use href="#i-sign"/></svg>Firma</button></div><div class="rgrp-l">Firmar</div></div></div>
+      <div class="rpanel" data-panel="organizar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOrg" data-free data-hint="Organizar: ver todas las páginas para ordenar, rotar, duplicar, extraer o eliminar" title="Organizar: ver todas las páginas para ordenar, rotar, duplicar, extraer o eliminar"><svg class="ic"><use href="#i-grid"/></svg>Organizar</button><button class="tool" data-act="rotl" data-hint="Rotar la página actual 90° a la izquierda" title="Rotar la página actual 90° a la izquierda"><svg class="ic"><use href="#i-rotl"/></svg>Rotar izq.</button><button class="tool" data-act="rotr" data-hint="Rotar la página actual 90° a la derecha" title="Rotar la página actual 90° a la derecha"><svg class="ic"><use href="#i-rotr"/></svg>Rotar der.</button><button class="tool" data-act="blank" data-hint="Insertar una página en blanco después de la actual" title="Insertar una página en blanco después de la actual"><svg class="ic"><use href="#i-blank"/></svg>En blanco</button><button class="tool" data-act="insertfile" data-hint="Insertar un PDF o imágenes después de la página actual" title="Insertar un PDF o imágenes después de la página actual"><svg class="ic"><use href="#i-fileplus"/></svg>Insertar archivo</button></div><div class="rgrp-l">Páginas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bMerge" data-free data-hint="Unir varios PDF en uno solo" title="Unir varios PDF en uno solo"><svg class="ic"><use href="#i-merge"/></svg>Unir PDFs</button><button class="tool" id="bCompress" data-free data-hint="Comprimir el PDF para que pese menos" title="Comprimir el PDF para que pese menos"><svg class="ic"><use href="#i-compress"/></svg>Comprimir</button><button class="tool" data-act="props" data-hint="Ver y cambiar título, autor y otros datos del documento" title="Ver y cambiar título, autor y otros datos del documento"><svg class="ic"><use href="#i-info"/></svg>Propiedades</button></div><div class="rgrp-l">Documento</div></div></div>
+      <div class="rpanel" data-panel="proteger" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="nowm" data-hint="Quitar las marcas de agua reconocibles de todo el documento" title="Quitar las marcas de agua reconocibles de todo el documento"><svg class="ic"><use href="#i-whiteout"/></svg>Marcas de agua</button><button class="tool" data-act="cleanannots" data-hint="Quitar sellos, marcas, cuadros de texto y notas (anotaciones) de una página o rango" title="Quitar sellos, marcas, cuadros de texto y notas (anotaciones) de una página o rango"><svg class="ic"><use href="#i-trash"/></svg>Limpiar anotaciones</button><button class="tool" data-act="quitarcolor" data-hint="Ocultar una marca de un color, p. ej. «SIMULACIÓN» en rojo, sin tocar el texto de encima" title="Ocultar una marca de un color, p. ej. «SIMULACIÓN» en rojo, sin tocar el texto de encima"><svg class="ic"><use href="#i-filter"/></svg>Quitar color</button></div><div class="rgrp-l">Limpiar</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="unlock" data-free data-hint="Quitar la contraseña o las restricciones de un PDF del que sabes la clave" title="Quitar la contraseña o las restricciones de un PDF del que sabes la clave"><svg class="ic"><use href="#i-lock"/></svg>Quitar contraseña</button><button class="tool" data-act="recover" data-free data-hint="Recuperar la contraseña olvidada de un PDF propio" title="Recuperar la contraseña olvidada de un PDF propio"><svg class="ic"><use href="#i-lock"/></svg>Recuperar clave</button></div><div class="rgrp-l">Seguridad</div></div></div>
+    </nav>
+  </div>
 
   <div id="props"></div>
 
@@ -473,6 +473,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
       </div>
     </section>
   </main>
+  <footer id="statusbar"><span id="viewer-status-hint" aria-live="polite"></span></footer>
 </div>
 
 <div id="org" hidden>
@@ -893,7 +894,7 @@ function showDoc() {
   updateTitle();
   if (S.fit) S.zoom = fitZoom();
   buildViewer();
-  renderTabs();
+  renderTabs(); setHint();
 }
 
 /* ================================================================
@@ -2449,18 +2450,62 @@ function setTool(t) {
   refreshAllRuns();
   renderProps();
 }
+// cinta: cada botón avisa con 'pliego:tool-action' (burbujea hasta document/window) y luego actúa
 el.tools.addEventListener('click', e => {
-  const b = e.target.closest('.tool'); if (!b) return;
+  const b = e.target.closest('.tool'); if (!b || b.tagName === 'LABEL') return;
+  const action = b.dataset.tool || b.dataset.act || b.id;
+  if (action) b.dispatchEvent(new CustomEvent('pliego:tool-action', { bubbles: true, detail: { action } }));
+  // data-free: funcionan sin documento; los que tienen id ya traen su propio onclick
+  if (b.hasAttribute('data-free')) { if (b.dataset.act === 'unlock') unlockFlow(); else if (b.dataset.act === 'recover') recoverFlow(); return; }
   if (!S.pages.length) { toast('Primero abre un PDF o una imagen.'); return; }
   if (b.dataset.tool) { deselect(); setTool(b.dataset.tool); return; }
-  const a = b.dataset.act;
+  const a = b.dataset.act, cur = currentPage();
   if (a === 'image') { finishEditing(); el.fileImage.value = ''; el.fileImage.click(); }
   else if (a === 'sign') { finishEditing(); openSignature(); }
   else if (a === 'ocr') openOcrMenu(b);
   else if (a === 'search') openSearch(b);
   else if (a === 'cleanannots') openCleanAnnots();
   else if (a === 'quitarcolor') openQuitarColor();
+  else if (a === 'rotl' || a === 'rotr') { if (cur) rotatePages([cur.id], a === 'rotl' ? -90 : 90); }
+  else if (a === 'blank') insertBlank(S.current);
+  else if (a === 'insertfile') { insertAfter = S.current; el.fileInsert.value = ''; el.fileInsert.click(); }
+  else if (a === 'props') docProps();
+  else if (a === 'nowm') removeAllWatermarks();
 });
+
+/* pestañas de la cinta + ayuda en la barra de estado */
+const RIBBON_KEY = 'pliego.cinta';
+function ribbonTab(k) {
+  if (!$(`.rpanel[data-panel="${k}"]`)) k = 'inicio';
+  $$('.rtab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.rtab === k)));
+  $$('.rpanel').forEach(p => { p.hidden = p.dataset.panel !== k; });
+  try { localStorage.setItem(RIBBON_KEY, k); } catch (e) { }
+  setHint();
+}
+// muestra la pestaña que contiene el elemento y lo devuelve (p. ej. para anclar un menú)
+function ribbonReveal(sel) { const b = $(sel); const pn = b && b.closest('.rpanel'); if (pn && pn.hidden) ribbonTab(pn.dataset.panel); return b; }
+$('#rtabs').addEventListener('click', e => { const t = e.target.closest('.rtab'); if (t) ribbonTab(t.dataset.rtab); });
+$('#rtabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const tabs = $$('.rtab'), i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+  const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+  ribbonTab(n.dataset.rtab); n.focus(); e.preventDefault();
+});
+function setHint(txt) {
+  const h = $('#viewer-status-hint'); if (!h) return;
+  if (txt == null) {
+    const on = $(`#tools .tool[data-tool="${S.tool}"]`);
+    txt = S.pages.length ? (on ? on.dataset.hint : '') : 'Abre un PDF o imágenes para empezar: Inicio › Abrir, o arrástralos a la ventana.';
+  }
+  h.textContent = txt || '';
+}
+const hintOf = e => { const b = e.target.closest && e.target.closest('#ribbon [data-hint]'); return b ? b.dataset.hint : null; };
+$('#ribbon').addEventListener('mouseover', e => { const t = hintOf(e); if (t) setHint(t); });
+$('#ribbon').addEventListener('focusin', e => { const t = hintOf(e); if (t) setHint(t); });
+$('#ribbon').addEventListener('mouseleave', () => setHint());
+$('#ribbon').addEventListener('focusout', e => { if (!$('#ribbon').contains(e.relatedTarget)) setHint(); });
+document.addEventListener('pliego:tool-action', () => setTimeout(() => setHint(), 0));
+ribbonTab((() => { try { return localStorage.getItem(RIBBON_KEY) || 'inicio'; } catch (e) { return 'inicio'; } })());
 
 function currentPage() { return S.pages[S.current] || S.pages[0]; }
 function centerPlacement(p, w, h) {
@@ -4442,7 +4487,7 @@ document.addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); printDoc(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (e.shiftKey) openExport('pdf'); else quickSave(); return; }
   if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); pickOpen(); return; }
-  if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); if (S.pages.length) openSearch($('[data-act="search"]')); return; }
+  if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); if (S.pages.length) openSearch(ribbonReveal('[data-act="search"]')); return; }
   if (typing) return;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
