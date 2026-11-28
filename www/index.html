@@ -4082,7 +4082,7 @@ function renderTabs() {
     const name = i === DACT ? S.name : d.name, dirty = i === DACT ? S.dirty : d.dirty, has = i === DACT ? S.pages.length : d.pages.length;
     const label = (has ? (name || 'documento') : '(vacío)') + (dirty ? ' •' : '');
     return `<div class="tab${i === DACT ? ' on' : ''}" data-tab="${i}" title="${esc(label)}"><span>${esc(label)}</span><button class="x" data-close="${i}" title="Cerrar" aria-label="Cerrar">×</button></div>`;
-  }).join('') + '<button class="tabadd" id="tabAdd" title="Abrir otro PDF" aria-label="Abrir otro PDF">+</button>';
+  }).join('') + '<button class="tabadd" id="tabAdd" title="Documento nuevo en blanco" aria-label="Documento nuevo en blanco">+</button>';
 }
 // abrir archivos: si el documento actual está vacío los carga ahí; si no, pregunta pestaña nueva o añadir
 async function openEntry(files, nativeList) {
@@ -4092,6 +4092,56 @@ async function openEntry(files, nativeList) {
   if (!r) return;
   if (r.value === 'append') { await openFiles(files, 'append'); renderTabs(); }
   else await openInNewTab(files, nativeList);
+}
+// «+» de las pestañas: pestaña nueva con hojas en blanco del tipo que se elija
+const HOJAS = [
+  { k: 'carta', label: 'Carta (21,6 × 27,9 cm)', w: 612, h: 792 },
+  { k: 'oficio', label: 'Oficio (21,6 × 33 cm)', w: 612, h: 935.43 },
+  { k: 'a4', label: 'A4 (21 × 29,7 cm)', w: 595.28, h: 841.89 },
+  { k: 'legal', label: 'Legal (21,6 × 35,6 cm)', w: 612, h: 1008 },
+  { k: 'a5', label: 'A5 (14,8 × 21 cm)', w: 419.53, h: 595.28 },
+  { k: 'a3', label: 'A3 (29,7 × 42 cm)', w: 841.89, h: 1190.55 }
+];
+let hojaLast = { k: 'carta', horiz: false, n: 1 };
+function askHoja() {
+  return new Promise(resolve => {
+    const sc = div('scrim');
+    sc.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><header><h2>Documento nuevo</h2></header><div class="body">
+      <p class="note">¿Qué tipo de hoja en blanco quieres?</p>
+      <select class="txt" id="hjTam">${HOJAS.map(h => `<option value="${h.k}"${h.k === hojaLast.k ? ' selected' : ''}>${h.label}</option>`).join('')}</select>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+        <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="hjOr" value="v"${hojaLast.horiz ? '' : ' checked'}>Vertical</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="hjOr" value="h"${hojaLast.horiz ? ' checked' : ''}>Horizontal</label>
+        <label style="display:flex;gap:6px;align-items:center">Hojas <input class="txt" id="hjN" type="number" min="1" max="200" value="${hojaLast.n}" style="width:80px"></label>
+      </div>
+      </div><footer><button class="btn" data-v="">Cancelar</button><button class="btn" data-v="open">Abrir un archivo…</button><button class="btn primary" data-v="go">Crear</button></footer></div>`;
+    document.body.appendChild(sc);
+    const done = v => {
+      const r = v === 'go' ? { k: $('#hjTam', sc).value, horiz: $('input[name="hjOr"]:checked', sc).value === 'h', n: clamp(parseInt($('#hjN', sc).value, 10) || 1, 1, 200) } : v === 'open' ? 'open' : null;
+      sc.remove(); resolve(r);
+    };
+    sc.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) done(b.dataset.v || null); else if (e.target === sc) done(null); });
+    sc.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); if (e.key === 'Enter') done('go'); });
+    setTimeout(() => $('#hjTam', sc).focus(), 30);
+  });
+}
+async function newBlankTab() {
+  const r = await askHoja(); if (!r) return;
+  if (r === 'open') { pickOpen(); return; }
+  hojaLast = r;
+  const t = HOJAS.find(h => h.k === r.k) || HOJAS[0];
+  const w = r.horiz ? t.h : t.w, h = r.horiz ? t.w : t.h;
+  try {
+    const L = await ensureLib(), d = await L.PDFDocument.create();
+    for (let i = 0; i < r.n; i++) d.addPage([w, h]);
+    finishEditing(); docSnapshot();
+    const nd = newDocState(); DOCS.push(nd); DACT = DOCS.length - 1; docLoad(DACT);
+    const src = await openSource(await d.save(), 'en-blanco.pdf');
+    S.pages = Array.from({ length: r.n }, (_, i) => ({ id: nid(), src: src.i, idx: i, rot: 0, w, h, objects: [], used: [] }));
+    S.hist = []; S.fut = []; S.dirty = true; S.sel = null; S.fit = true; S.filePath = null;
+    S.name = 'Documento nuevo';
+    updateUndo(); showDoc(); renderTabs();
+  } catch (e) { fail(e); }
 }
 async function openInNewTab(files, nativeList) {
   finishEditing(); docSnapshot();
@@ -4313,7 +4363,7 @@ async function openFileMenu() {
 $('#fileBtn').onclick = openFileMenu;
 $('#tabbar').addEventListener('click', e => {
   const x = e.target.closest('[data-close]'); if (x) { e.stopPropagation(); closeTab(+x.dataset.close); return; }
-  if (e.target.closest('#tabAdd')) { pickOpen(); return; }
+  if (e.target.closest('#tabAdd')) { newBlankTab(); return; }
   const t = e.target.closest('[data-tab]'); if (t) switchDoc(+t.dataset.tab);
 });
 tabsInit();
