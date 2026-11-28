@@ -163,8 +163,8 @@ app.whenReady().then(() => {
     return readFiles(r.filePaths);
   });
 
-  ipcMain.handle('save-file', async (_e, { name, data, filters }) => {
-    const r = await dialog.showSaveDialog(win, { title: 'Guardar como', defaultPath: path.join(lastDir, name), filters });
+  ipcMain.handle('save-file', async (_e, { name, data, filters, defaultPath }) => {
+    const r = await dialog.showSaveDialog(win, { title: 'Guardar como', defaultPath: defaultPath || path.join(lastDir, name), filters });
     if (r.canceled || !r.filePath) return null;
     await fs.promises.writeFile(r.filePath, Buffer.from(data));
     lastDir = path.dirname(r.filePath);
