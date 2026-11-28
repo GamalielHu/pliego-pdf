@@ -437,7 +437,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
   <div id="ribbon">
     <div id="rtabs" role="tablist" aria-label="Cinta de opciones"><button id="fileBtn" data-hint="Archivo: nuevo, abrir, guardar, exportar, recientes y propiedades" title="Menú Archivo"><svg class="ic"><use href="#i-file"/></svg><span>Archivo</span></button><button class="rtab" role="tab" data-rtab="inicio" aria-selected="false">Inicio</button><button class="rtab" role="tab" data-rtab="editar" aria-selected="false">Editar</button><button class="rtab" role="tab" data-rtab="comentar" aria-selected="false">Comentar</button><button class="rtab" role="tab" data-rtab="organizar" aria-selected="false">Organizar</button><button class="rtab" role="tab" data-rtab="proteger" aria-selected="false">Proteger</button></div>
     <nav id="tools" aria-label="Herramientas">
-      <div class="rpanel" data-panel="inicio" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOpen" data-free data-hint="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)" title="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)"><svg class="ic"><use href="#i-open"/></svg>Abrir</button><button class="tool" id="bSave" data-free data-hint="Guardar sobre el mismo archivo (Ctrl+S)" title="Guardar sobre el mismo archivo (Ctrl+S)" hidden><svg class="ic"><use href="#i-save"/></svg>Guardar</button><button class="tool" id="bPrint" data-free data-hint="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)" title="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)"><svg class="ic"><use href="#i-print"/></svg>Imprimir</button></div><div class="rgrp-l">Archivo</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="select" data-hint="Seleccionar: toca un objeto para moverlo, cambiar su tamaño o borrarlo (V)" title="Seleccionar: toca un objeto para moverlo, cambiar su tamaño o borrarlo (V)"><svg class="ic"><use href="#i-select"/></svg>Seleccionar</button><button class="tool" data-act="search" data-hint="Buscar texto en todo el documento (Ctrl+F)" title="Buscar texto en todo el documento (Ctrl+F)"><svg class="ic"><use href="#i-search"/></svg>Buscar</button></div><div class="rgrp-l">Herramientas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><label class="tool" data-hint="Filtro de página: cambia cómo se ve y cómo se exporta (grises, escaneado, modo oscuro)" title="Filtro de página (vista y exportación)"><svg class="ic"><use href="#i-filter"/></svg><select id="pgFilter" aria-label="Filtro de página"><option value="none">Sin filtro</option><option value="gray">Escala de grises</option><option value="scan">Documento escaneado</option><option value="invert">Modo oscuro</option><option value="color">Ajuste de color</option></select></label></div><div class="rgrp-l">Vista</div></div></div>
+      <div class="rpanel" data-panel="inicio" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOpen" data-free data-hint="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)" title="Abrir PDF o imágenes en este documento o en una pestaña nueva (Ctrl+O)"><svg class="ic"><use href="#i-open"/></svg>Abrir</button><button class="tool" id="bSave" data-free data-hint="Guardar sobre el mismo archivo (Ctrl+S)" title="Guardar sobre el mismo archivo (Ctrl+S)" hidden><svg class="ic"><use href="#i-save"/></svg>Guardar</button><button class="tool" id="bPrint" data-free data-hint="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)" title="Imprimir el documento con vista previa y tamaño de papel (Ctrl+P)"><svg class="ic"><use href="#i-print"/></svg>Imprimir</button></div><div class="rgrp-l">Archivo</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="objcopy" data-hint="Copiar el objeto seleccionado (Ctrl+C). Se puede pegar en otra página o en otro PDF abierto" title="Copiar el objeto seleccionado (Ctrl+C). Se puede pegar en otra página o en otro PDF abierto"><svg class="ic"><use href="#i-dup"/></svg>Copiar</button><button class="tool" data-act="objcut" data-hint="Cortar el objeto seleccionado (Ctrl+X) para pegarlo en otra página o en otro PDF" title="Cortar el objeto seleccionado (Ctrl+X) para pegarlo en otra página o en otro PDF"><svg class="ic"><use href="#i-region"/></svg>Cortar</button><button class="tool" data-act="objpaste" data-hint="Pegar el objeto copiado en la página actual (Ctrl+V), también en otra pestaña" title="Pegar el objeto copiado en la página actual (Ctrl+V), también en otra pestaña"><svg class="ic"><use href="#i-down"/></svg>Pegar</button></div><div class="rgrp-l">Portapapeles</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="select" data-hint="Seleccionar: toca un objeto para moverlo, cambiar su tamaño o borrarlo (V)" title="Seleccionar: toca un objeto para moverlo, cambiar su tamaño o borrarlo (V)"><svg class="ic"><use href="#i-select"/></svg>Seleccionar</button><button class="tool" data-act="search" data-hint="Buscar texto en todo el documento (Ctrl+F)" title="Buscar texto en todo el documento (Ctrl+F)"><svg class="ic"><use href="#i-search"/></svg>Buscar</button></div><div class="rgrp-l">Herramientas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><label class="tool" data-hint="Filtro de página: cambia cómo se ve y cómo se exporta (grises, escaneado, modo oscuro)" title="Filtro de página (vista y exportación)"><svg class="ic"><use href="#i-filter"/></svg><select id="pgFilter" aria-label="Filtro de página"><option value="none">Sin filtro</option><option value="gray">Escala de grises</option><option value="scan">Documento escaneado</option><option value="invert">Modo oscuro</option><option value="color">Ajuste de color</option></select></label></div><div class="rgrp-l">Vista</div></div></div>
       <div class="rpanel" data-panel="editar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="textedit" data-hint="Editar texto: toca una palabra o línea del PDF para cambiarla (E)" title="Editar texto: toca una palabra o línea del PDF para cambiarla (E)"><svg class="ic"><use href="#i-textedit"/></svg>Editar texto</button><button class="tool" data-tool="text" data-hint="Texto: toca la página para escribir un texto nuevo (T)" title="Texto: toca la página para escribir un texto nuevo (T)"><svg class="ic"><use href="#i-text"/></svg>Texto</button></div><div class="rgrp-l">Texto</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="image" data-hint="Imagen: inserta una foto o logo en la página actual" title="Imagen: inserta una foto o logo en la página actual"><svg class="ic"><use href="#i-image"/></svg>Imagen</button><button class="tool" data-tool="region" data-hint="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)" title="Mover zona: arrastra para seleccionar un trozo de la página y moverlo o borrarlo (M)"><svg class="ic"><use href="#i-region"/></svg>Mover zona</button><button class="tool" data-tool="whiteout" data-hint="Corrector: arrastra para tapar con el color del fondo (W)" title="Corrector: arrastra para tapar con el color del fondo (W)"><svg class="ic"><use href="#i-whiteout"/></svg>Corrector</button></div><div class="rgrp-l">Contenido</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="ocr" data-hint="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo" title="OCR: reconoce el texto de páginas escaneadas para poder buscarlo y editarlo"><svg class="ic"><use href="#i-ocr"/></svg>OCR</button></div><div class="rgrp-l">Reconocer</div></div></div>
       <div class="rpanel" data-panel="comentar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="highlight" data-hint="Resaltar: arrastra sobre el texto para marcarlo (H)" title="Resaltar: arrastra sobre el texto para marcarlo (H)"><svg class="ic"><use href="#i-highlight"/></svg>Resaltar</button><button class="tool" data-tool="pen" data-hint="Lápiz: dibuja a mano alzada (P)" title="Lápiz: dibuja a mano alzada (P)"><svg class="ic"><use href="#i-pen"/></svg>Lápiz</button></div><div class="rgrp-l">Marcar</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-tool="rect" data-hint="Rectángulo: arrastra para dibujar un recuadro (R)" title="Rectángulo: arrastra para dibujar un recuadro (R)"><svg class="ic"><use href="#i-rect"/></svg>Rectángulo</button><button class="tool" data-tool="ellipse" data-hint="Elipse: arrastra para dibujar un círculo u óvalo" title="Elipse: arrastra para dibujar un círculo u óvalo"><svg class="ic"><use href="#i-ellipse"/></svg>Elipse</button><button class="tool" data-tool="line" data-hint="Línea: arrastra para trazar una línea recta" title="Línea: arrastra para trazar una línea recta"><svg class="ic"><use href="#i-line"/></svg>Línea</button><button class="tool" data-tool="arrow" data-hint="Flecha: arrastra para señalar algo" title="Flecha: arrastra para señalar algo"><svg class="ic"><use href="#i-arrow"/></svg>Flecha</button></div><div class="rgrp-l">Formas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" data-act="sign" data-hint="Firma: dibuja o carga tu firma y colócala en la página" title="Firma: dibuja o carga tu firma y colócala en la página"><svg class="ic"><use href="#i-sign"/></svg>Firma</button></div><div class="rgrp-l">Firmar</div></div></div>
       <div class="rpanel" data-panel="organizar" role="tabpanel" hidden><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bOrg" data-free data-hint="Organizar: ver todas las páginas para ordenar, rotar, duplicar, extraer o eliminar" title="Organizar: ver todas las páginas para ordenar, rotar, duplicar, extraer o eliminar"><svg class="ic"><use href="#i-grid"/></svg>Organizar</button><button class="tool" data-act="rotl" data-hint="Rotar la página actual 90° a la izquierda" title="Rotar la página actual 90° a la izquierda"><svg class="ic"><use href="#i-rotl"/></svg>Rotar izq.</button><button class="tool" data-act="rotr" data-hint="Rotar la página actual 90° a la derecha" title="Rotar la página actual 90° a la derecha"><svg class="ic"><use href="#i-rotr"/></svg>Rotar der.</button><button class="tool" data-act="blank" data-hint="Insertar una página en blanco después de la actual" title="Insertar una página en blanco después de la actual"><svg class="ic"><use href="#i-blank"/></svg>En blanco</button><button class="tool" data-act="insertfile" data-hint="Insertar un PDF o imágenes después de la página actual" title="Insertar un PDF o imágenes después de la página actual"><svg class="ic"><use href="#i-fileplus"/></svg>Insertar archivo</button><button class="tool" data-act="delpage" data-hint="Eliminar la página actual (se puede deshacer con Ctrl+Z)" title="Eliminar la página actual (se puede deshacer con Ctrl+Z)"><svg class="ic"><use href="#i-trash"/></svg>Eliminar página</button><button class="tool" data-act="sendto" data-hint="Mover o copiar páginas a otro PDF abierto en otra pestaña. También puedes arrastrar la miniatura sobre la pestaña" title="Mover o copiar páginas a otro PDF abierto"><svg class="ic"><use href="#i-merge"/></svg>A otro PDF</button></div><div class="rgrp-l">Páginas</div></div><span class="rsep"></span><div class="rgrp"><div class="rgrp-b"><button class="tool" id="bMerge" data-free data-hint="Unir varios PDF en uno solo" title="Unir varios PDF en uno solo"><svg class="ic"><use href="#i-merge"/></svg>Unir PDFs</button><button class="tool" id="bCompress" data-free data-hint="Comprimir el PDF para que pese menos" title="Comprimir el PDF para que pese menos"><svg class="ic"><use href="#i-compress"/></svg>Comprimir</button><button class="tool" data-act="props" data-hint="Ver y cambiar título, autor y otros datos del documento" title="Ver y cambiar título, autor y otros datos del documento"><svg class="ic"><use href="#i-info"/></svg>Propiedades</button></div><div class="rgrp-l">Documento</div></div></div>
@@ -1952,8 +1952,13 @@ async function grabShape(e, p, b, pt) {
 
 function startMove(e, p, o, pt, wasSelected) {
   const snap = snapshot(); const orig = clone(o);
-  let moved = false;
+  let moved = false, tabT = null, copy = false;
   onDrag(e, ev => {
+    // ¿encima de la pestaña de otro documento? -> se pasará allí al soltar
+    const over = document.elementFromPoint(ev.clientX, ev.clientY), tb = over && over.closest('#tabbar .tab[data-tab]');
+    $$('#tabbar .droptab').forEach(n => { if (n !== tb) n.classList.remove('droptab'); });
+    tabT = tb && +tb.dataset.tab !== DACT ? +tb.dataset.tab : null; copy = ev.ctrlKey || ev.metaKey || ev.altKey;
+    if (tabT != null) { tb.classList.add('droptab'); setHint(`Suelta para ${copy ? 'copiar' : 'mover'} el objeto a «${DOCS[tabT].name}» (página donde estabas en ese PDF). Ctrl = copiar.`); }
     const q = toBase(ev, p);
     const dx = q.x - pt.x, dy = q.y - pt.y;
     if (!moved && Math.hypot(dx, dy) * S.zoom < 4) return;
@@ -1963,6 +1968,11 @@ function startMove(e, p, o, pt, wasSelected) {
     else { o.x = orig.x + dx; o.y = orig.y + dy; }
     updateObjNode(p, o);
   }, ev => {
+    $$('#tabbar .droptab').forEach(n => n.classList.remove('droptab'));
+    if (tabT != null) { // volver a su sitio y pasarlo al otro documento
+      for (const k of Object.keys(o)) delete o[k]; Object.assign(o, orig); updateObjNode(p, o); setHint();
+      sendObjectTo(p, o, tabT, copy); return;
+    }
     if (moved) { pushHist(snap); thumbBadge(p); }
     else if (wasSelected && o.type === 'text') startEditText(p, o, ev);
   });
@@ -2291,12 +2301,61 @@ function deleteSel() {
   pushHist();
   const { p, o } = s;
   // si tapaba algo original del PDF (zona recortada, objeto tomado, texto convertido), el original sigue borrado
-  if (o.cover) p.objects[p.objects.indexOf(o)] = { id: o.id, type: 'whiteout', ...pick(o.cover, ['x', 'y', 'w', 'h']), color: o.cover.color, run: o.run };
-  else {
-    p.objects = p.objects.filter(x => x !== o);
-    if (o.run) p.used = p.used.filter(k => k !== o.run);
-  }
+  removeObj(p, o);
   S.sel = null; renderObjects(p); refreshRuns(p); renderSel(); thumbBadge(p);
+}
+/* copiar / cortar / pegar objetos, también entre PDFs abiertos (pestañas) */
+let OBJCLIP = null; // { objs: [...], pid, docId, at }
+function shiftObj(o, dx, dy) {
+  if (o.x1 !== undefined) { o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; }
+  else if (o.pts) o.pts = o.pts.map(([x, y]) => [x + dx, y + dy]);
+  else { o.x += dx; o.y += dy; }
+}
+// copia «limpia»: sin lo que la ata a su página original (tapar el texto de debajo, run, etc.)
+function objCopyOf(o) { const c = clone(o); c.id = nid(); delete c.cover; delete c.run; delete c.orig; delete c.wm; return c; }
+function fitObjToPage(o, pg) {
+  const b = bbox(o); let dx = 0, dy = 0;
+  if (b.x + b.w > pg.w) dx = pg.w - (b.x + b.w); if (b.x + dx < 0) dx = -b.x;
+  if (b.y + b.h > pg.h) dy = pg.h - (b.y + b.h); if (b.y + dy < 0) dy = -b.y;
+  if (dx || dy) shiftObj(o, dx, dy);
+}
+// quita el objeto como lo hace Supr: si tapaba contenido original del PDF, ese contenido sigue tapado
+function removeObj(p, o) {
+  if (o.cover) p.objects[p.objects.indexOf(o)] = { id: o.id, type: 'whiteout', ...pick(o.cover, ['x', 'y', 'w', 'h']), color: o.cover.color, run: o.run };
+  else { p.objects = p.objects.filter(x => x !== o); if (o.run) p.used = p.used.filter(k => k !== o.run); }
+}
+function copySel(cut) {
+  const s = selected(); if (!s) { toast('Primero selecciona un objeto (herramienta Seleccionar).'); return false; }
+  finishEditing();
+  const o = s.p.objects.find(x => x.id === s.o.id); if (!o) return false;
+  OBJCLIP = { objs: [objCopyOf(o)], pid: s.p.id, docId: S.docId, n: 0 };
+  if (cut) { pushHist(); removeObj(s.p, o); S.sel = null; renderObjects(s.p); refreshRuns(s.p); renderSel(); thumbBadge(s.p); }
+  toast(cut ? 'Objeto cortado. Ve a otra página o pestaña y pega con Ctrl+V.' : 'Objeto copiado. Pégalo con Ctrl+V aquí o en otro PDF abierto.');
+  return true;
+}
+function pasteObj() {
+  if (!OBJCLIP) { toast('No hay ningún objeto copiado.'); return; }
+  const p = currentPage(); if (!p) return;
+  finishEditing(); pushHist();
+  const same = OBJCLIP.docId === S.docId && OBJCLIP.pid === p.id;
+  const d = same ? 12 * (++OBJCLIP.n) : 0;
+  let last = null;
+  for (const src of OBJCLIP.objs) { const c = objCopyOf(src); if (d) shiftObj(c, d, d); fitObjToPage(c, p); p.objects.push(c); last = c; }
+  renderObjects(p); thumbBadge(p); setTool('select'); if (last) select(p, last);
+}
+// mover/copiar un objeto a la página actual de otro documento abierto (t: índice en DOCS)
+function sendObjectTo(p, o, t, copy) {
+  docSnapshot();
+  const T = DOCS[t]; if (!T || t === DACT) return false;
+  if (!T.pages.length) { toast('Ese documento está vacío: añade antes una página.', true); return false; }
+  const tp = T.pages[clamp(T.current || 0, 0, T.pages.length - 1)];
+  const c = objCopyOf(o); fitObjToPage(c, tp);
+  T.hist.push(clone(T.pages)); if (T.hist.length > 60) T.hist.shift(); T.fut = []; T.dirty = true;
+  tp.objects.push(c);
+  if (!copy) { pushHist(); removeObj(p, o); S.sel = null; renderObjects(p); refreshRuns(p); renderSel(); thumbBadge(p); }
+  docSnapshot(); renderTabs();
+  toast(`Objeto ${copy ? 'copiado' : 'movido'} a «${T.name}», página ${T.pages.indexOf(tp) + 1}.`);
+  return true;
 }
 function duplicateSel() {
   const s = selected(); if (!s) return;
@@ -2472,6 +2531,9 @@ el.tools.addEventListener('click', e => {
   else if (a === 'blank') insertBlank(S.current);
   else if (a === 'insertfile') { insertAfter = S.current; el.fileInsert.value = ''; el.fileInsert.click(); }
   else if (a === 'props') docProps();
+  else if (a === 'objcopy') copySel(false);
+  else if (a === 'objcut') copySel(true);
+  else if (a === 'objpaste') pasteObj();
   else if (a === 'delpage') { if (cur) deletePages([cur.id]); }
   else if (a === 'sendto') sendPagesTo(null);
   else if (a === 'nowm') removeAllWatermarks();
@@ -4588,6 +4650,8 @@ document.addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(); return; }
+  if (mod && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x') && S.sel && !(window.getSelection && String(window.getSelection()))) { e.preventDefault(); copySel(e.key.toLowerCase() === 'x'); return; }
+  if (mod && e.key.toLowerCase() === 'v' && OBJCLIP && S.pages.length) { e.preventDefault(); pasteObj(); return; }
   if (mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomStep(1); return; }
   if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { e.preventDefault(); deleteSel(); return; }
