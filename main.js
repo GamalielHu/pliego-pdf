@@ -29,6 +29,7 @@ function pdfArgs(argv) {
   return argv.slice(1).filter(a => /\.(pdf|png|jpe?g|webp|gif|bmp)$/i.test(a) && fs.existsSync(a));
 }
 function readFiles(paths) {
+  if (paths.length) lastDir = path.dirname(paths[0]); // «Guardar como» abre en la carpeta del archivo abierto
   return paths.map(p => ({ name: path.basename(p), path: p, data: fs.readFileSync(p) }));
 }
 function sendFiles(paths) {

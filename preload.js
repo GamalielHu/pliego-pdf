@@ -1,5 +1,5 @@
 // Puente seguro entre la ventana del editor y el sistema (abrir y guardar archivos)
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('pliego', {
   desktop: true,
@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('pliego', {
   savePdfFile: (payload) => ipcRenderer.invoke('pliego:save-pdf-file', payload),
   unlockPdfFile: (payload) => ipcRenderer.invoke('pliego:unlock-pdf-file', payload),
   readFile: (p) => ipcRenderer.invoke('pliego:read-file', p),
+  // ruta en disco de un archivo arrastrado a la ventana (para que «Guardar» escriba en el mismo archivo)
+  pathOf: (f) => { try { return (webUtils && webUtils.getPathForFile(f)) || f.path || ''; } catch (e) { return f.path || ''; } },
   pickWordlist: () => ipcRenderer.invoke('pliego:pick-wordlist'),
   writeFile: (path, data) => ipcRenderer.invoke('write-file', { path, data }),
   reveal: (path) => ipcRenderer.invoke('reveal', path),
