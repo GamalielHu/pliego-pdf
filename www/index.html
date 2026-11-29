@@ -5438,7 +5438,8 @@ window.addEventListener('drop', e => {
   e.preventDefault();
   const files = [...e.dataTransfer.files];
   // en el programa de escritorio se recuerda de dónde viene el archivo: «Guardar» escribe ahí mismo
-  const list = NATIVE && NATIVE.pathOf ? files.map(f => ({ name: f.name, path: NATIVE.pathOf(f) })) : null;
+  const dp = NATIVE && NATIVE.dropPaths ? NATIVE.dropPaths() : [];
+  const list = dp.length === files.length ? files.map((f, i) => ({ name: f.name, path: dp[i] })) : null;
   openEntry(files, list && list.every(x => x.path) ? list : undefined);
 });
 
