@@ -402,6 +402,7 @@ input[type=range]{width:96px;accent-color:var(--accent)}
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-chdown" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-front" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M15 9V5a1 1 0 00-1-1H5a1 1 0 00-1 1v9a1 1 0 001 1h4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="1.5"/><path d="M15 9h4a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-4"/></symbol>
   <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 3v5a4 4 0 004 4h4a4 4 0 014 4v5"/><path d="M18 3v5a4 4 0 01-4 4"/><path d="M15 18l3 3 3-3"/></symbol>
@@ -1004,8 +1005,9 @@ function getBasePage(p) {
 const cutSig = p => p.cut && p.cut.length && !S.sources[p.src].raster ? p.cut.map(r => [r.x, r.y, r.w, r.h].map(v => Math.round(v * 10)).join(',')).join(';') : '';
 const rkey = p => { const c = cutSig(p); return keyOf(p) + (c ? '~' + c : ''); };
 const cutCache = new Map(), libSrcCache = new WeakMap();
-function cutDoc(p) {
-  const k = rkey(p);
+function cutDoc(p, cutsIn) {
+  const cuts = (cutsIn || p.cut || []).slice();
+  const k = cutsIn ? keyOf(p) + '~' + cuts.map(r => [r.x, r.y, r.w, r.h].map(v => Math.round(v * 10)).join(',')).join(';') : rkey(p);
   if (!cutCache.has(k)) {
     const pr = (async () => {
       const L = await ensureLib(), lib = await ensurePdf();
@@ -1014,7 +1016,7 @@ function cutDoc(p) {
       const sd = await libSrcCache.get(base);
       const out = await L.PDFDocument.create(); const [cp] = await out.copyPages(sd, [p.idx]); out.addPage(cp);
       const bp = await getBasePage(p);
-      const n = eraseTextInPage(L, out, out.getPages()[0], p.cut, bp.getViewport({ scale: 1 }).transform);
+      const n = eraseTextInPage(L, out, out.getPages()[0], cuts, bp.getViewport({ scale: 1 }).transform);
       const bytes = await out.save();
       const pdf = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
       return { bytes, pdf, n };
@@ -1131,17 +1133,36 @@ function eraseTextInPage(L, doc, page, rects, vpT) {
     return tx;
   };
   const edits = []; let removed = 0;
+  const hex = str => { let h = ''; for (let k = 0; k < str.length; k++) h += (str.charCodeAt(k) & 255).toString(16).padStart(2, '0'); return '<' + h + '>'; };
   const show = (parts, s0, e0, prefix) => {
-    // parts: textos y números de TJ; devuelve si se borró
-    let tx = 0;
-    for (const p of parts) { if (p.s != null) tx += advance(p.s); else if (p.n != null) tx += -p.n / 1000 * gs.Tfs * gs.Th; }
-    const a = toView(0, gs.Ts), b = toView(tx, gs.Ts);
-    const hasInk = parts.some(p => p.s && p.s.length), unk = fontOf(gs.Tf).unk;
-    // fuentes estándar sin tabla de anchos: basta con que empiece dentro (el ancho es aproximado)
-    const tol = 2 + Math.abs(gs.Tfs) * 0.2, endIn = unk || rects.some(r => b[0] >= r.x - tol && b[0] <= r.x + r.w + tol && b[1] >= r.y - tol && b[1] <= r.y + r.h + tol);
-    if (hasInk && inside(a) && endIn) {
-      const k = gs.Tfs * gs.Th, adv = k ? -tx / k * 1000 : 0;
-      edits.push([s0, e0, (prefix || '') + (adv ? ` [${+adv.toFixed(3)}] TJ ` : ' ')]); removed++;
+    // letra por letra: las que tienen su centro dentro de la zona se cambian por su avance en blanco
+    const f = fontOf(gs.Tf), k = gs.Tfs * gs.Th, out = []; let tx = 0, gone = 0, kept = 0, buf = '', pend = 0;
+    if (f.unk) { // fuente estándar sin tabla de anchos: no se puede medir letra por letra; se quita la orden entera si empieza dentro
+      for (const p of parts) { if (p.s != null) tx += advance(p.s); else if (p.n != null) tx += -p.n / 1000 * gs.Tfs * gs.Th; }
+      if (parts.some(p => p.s && p.s.trim && p.s.length) && inside(toView(0, gs.Ts))) { edits.push([s0, e0, (prefix || '') + (k ? ` [${+(-tx / k * 1000).toFixed(3)}] TJ ` : ' ')]); removed++; }
+      Tm = mul([1, 0, 0, 1, tx, 0], Tm); return;
+    }
+    const flushBuf = () => { if (buf) { out.push(hex(buf)); buf = ''; } };
+    const flushPend = () => { if (pend) { flushBuf(); out.push(+(k ? -pend / k * 1000 : 0).toFixed(3)); pend = 0; } };
+    for (const p of parts) {
+      if (p.n != null) { flushPend(); flushBuf(); out.push(p.n); tx += -p.n / 1000 * gs.Tfs * gs.Th; continue; }
+      if (p.s == null) continue;
+      const step = f.two ? 2 : 1;
+      for (let q = 0; q + step - 1 < p.s.length; q += step) {
+        const code = f.two ? (p.s.charCodeAt(q) << 8) | p.s.charCodeAt(q + 1) : p.s.charCodeAt(q);
+        const gw = f.w(code) / 1000 * gs.Tfs * gs.Th;
+        const adv = (f.w(code) / 1000 * gs.Tfs + gs.Tc + (!f.two && code === 32 ? gs.Tw : 0)) * gs.Th;
+        const c = toView(tx + gw / 2, gs.Ts + gs.Tfs * 0.3);
+        const blank = !f.two && code === 32;
+        if (rects.some(r => c[0] >= r.x && c[0] <= r.x + r.w && c[1] >= r.y && c[1] <= r.y + r.h)) { pend += adv; if (!blank) gone++; }
+        else { flushPend(); buf += p.s.substr(q, step); if (!blank) kept++; }
+        tx += adv;
+      }
+    }
+    flushPend(); flushBuf();
+    if (gone) {
+      const body = kept ? ` [${out.join(' ')}] TJ ` : (Math.abs(tx) > 1e-6 && k ? ` [${+(-tx / k * 1000).toFixed(3)}] TJ ` : ' ');
+      edits.push([s0, e0, (prefix || '') + body]); removed++;
     }
     Tm = mul([1, 0, 0, 1, tx, 0], Tm);
   };
@@ -1535,10 +1556,12 @@ function startMarquee(e, p, pt) {
         : b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
     });
     // como en AutoCAD: también se lleva el contenido del propio PDF (texto, logos, tablas) que hay en la ventana
-    let reg = null;
-    try { reg = await regionCut(p, r, hit); } catch (er) { }
+    let reg = null, lf = null;
+    try { lf = await liftRegion(p, r); } catch (er) { }
+    if (!lf) try { reg = await regionCut(p, r, hit); } catch (er) { }
     const all = hit.slice();
-    if (reg) {
+    if (lf) { const o = applyLift(p, r, lf, snap); p.objects.splice(p.objects.indexOf(o), 1); p.objects.splice(0, 0, o); renderObjects(p); all.unshift(o); reg = true; }
+    else if (reg) {
       const o = { id: nid(), type: 'image', x: r.x, y: r.y, w: r.w, h: r.h, asset: addAsset(reg.url), op: 1, cover: { x: r.x, y: r.y, w: r.w, h: r.h, color: reg.bg } };
       pushHist(snap); p.objects.splice(0, 0, o); renderObjects(p); thumbBadge(p); all.unshift(o);
     }
@@ -2714,8 +2737,46 @@ async function regionCut(p, r, skip) {
   cx.putImageData(id, 0, 0);
   return { url: cut.toDataURL('image/png'), bg };
 }
+// levantar una zona: lo que hay dentro sale de la hoja de verdad (sin tapar con blanco) y queda como objeto movible
+async function liftRegion(p, r) {
+  if (S.sources[p.src].raster) return null;
+  const sc = clamp(Math.sqrt(6e6 / Math.max(1, r.w * r.h)), 1, 3.5);
+  const W = Math.max(1, Math.round(r.w * sc)), H = Math.max(1, Math.round(r.h * sc));
+  const draw = async pg => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    await pg.render({ canvasContext: x, viewport: pg.getViewport({ scale: sc }), transform: [1, 0, 0, 1, -r.x * sc, -r.y * sc] }).promise;
+    return c;
+  };
+  const cuts = (p.cut || []).concat([pick(r, ['x', 'y', 'w', 'h'])]);
+  const c = await cutDoc(p, cuts); if (!c.n) return null;
+  const a = await draw(await getPage(p)), b = await draw(await c.pdf.getPage(1));
+  const ax = a.getContext('2d'), A = ax.getImageData(0, 0, W, H), B = b.getContext('2d').getImageData(0, 0, W, H).data, d = A.data;
+  let ink = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const df = Math.abs(d[i] - B[i]) + Math.abs(d[i + 1] - B[i + 1]) + Math.abs(d[i + 2] - B[i + 2]);
+    if (df < 12) d[i + 3] = 0; else { d[i + 3] = Math.min(255, Math.round(df * 255 / 90)); ink++; }
+  }
+  if (ink < 8) return null;
+  ax.putImageData(A, 0, 0); b.width = b.height = 0;
+  return { url: a.toDataURL('image/png'), cuts };
+}
+function applyLift(p, r, lf, snap) {
+  const o = { id: nid(), type: 'image', x: r.x, y: r.y, w: r.w, h: r.h, asset: addAsset(lf.url), op: 1, lift: true };
+  pushHist(snap); p.cut = lf.cuts; p.objects.push(o);
+  const E = pageEls.get(p.id); if (E) { E.key = rkey(p); E.scale = 0; renderCanvas(p); }
+  renderObjects(p); refreshRuns(p); thumbBadge(p);
+  const t = el.side.querySelector(`.th[data-pid="${p.id}"] .thbox`); if (t) drawThumb(p, t, 150, 170).catch(() => { });
+  return o;
+}
 async function cutRegion(p, r, snap, quiet) {
   try {
+    let lf = null; try { lf = await liftRegion(p, r); } catch (e) { }
+    if (lf) {
+      const o = applyLift(p, r, lf, snap); setTool('select'); select(p, o);
+      if (!quiet) toast('Zona levantada: arrástrala, cambia su tamaño o elimínala.');
+      return o;
+    }
     const pg = await getPage(p);
     const sc = Math.min(3.5, Math.sqrt(MAXPX / (p.w * p.h)));
     const full = await renderToCanvas(pg, sc);
@@ -3011,13 +3072,79 @@ function duplicateSel() {
   if (c.x1 !== undefined) { c.x1 += d; c.y1 += d; c.x2 += d; c.y2 += d; } else if (c.pts) c.pts = c.pts.map(([x, y]) => [x + d, y + d]); else { c.x += d; c.y += d; }
   p.objects.push(c); renderObjects(p); select(p, c);
 }
-function orderSel(front) {
-  const s = selected(); if (!s) return;
-  pushHist();
-  const { p, o } = s; p.objects = p.objects.filter(x => x !== o);
-  front ? p.objects.push(o) : p.objects.unshift(o);
-  renderObjects(p);
+function orderSel(front) { arrangeSel(front ? 'front' : 'back'); }
+// orden de los objetos (como en Word/PowerPoint): al frente, adelante un paso, atrás un paso, al fondo
+function arrangeSel(mode) {
+  const m = selectedMany(), s = m ? null : selected();
+  const p = m ? m.p : s && s.p; if (!p) return;
+  const sel = m ? m.objs : [p.objects.find(x => x.id === s.o.id)].filter(Boolean); if (!sel.length) return;
+  const set = new Set(sel), group = p.objects.filter(o => set.has(o)), rest = p.objects.filter(o => !set.has(o));
+  const hits = o => { const a = bbox(o); return group.some(g => { const b = bbox(g); return !(a.x > b.x + b.w || a.x + a.w < b.x || a.y > b.y + b.h || a.y + a.h < b.y); }); };
+  let at;
+  if (mode === 'front') at = rest.length;
+  else if (mode === 'back') at = 0;
+  else {
+    const idx = p.objects.indexOf(group[mode === 'forward' ? group.length - 1 : 0]);
+    if (mode === 'forward') {
+      const nx = p.objects.findIndex((o, i) => i > idx && !set.has(o) && hits(o));
+      if (nx < 0) { toast('Ya está delante de todo lo que lo toca.'); return; }
+      at = rest.indexOf(p.objects[nx]) + 1;
+    } else {
+      let pv = -1; for (let i = idx - 1; i >= 0; i--) if (!set.has(p.objects[i]) && hits(p.objects[i])) { pv = i; break; }
+      if (pv < 0) { toast('Ya está detrás de todo lo que lo toca.'); return; }
+      at = rest.indexOf(p.objects[pv]);
+    }
+  }
+  const next = [...rest.slice(0, at), ...group, ...rest.slice(at)];
+  if (next.every((o, i) => o === p.objects[i])) return;
+  pushHist(); p.objects = next; renderObjects(p); renderSel(); thumbBadge(p);
 }
+// menú del clic derecho sobre la hoja
+function objAtPoint(p, pt) {
+  for (let i = p.objects.length - 1; i >= 0; i--) { const o = p.objects[i]; if (o.type === 'whiteout' && o.run) continue; const b = bbox(o); if (pt.x >= b.x - 2 && pt.x <= b.x + b.w + 2 && pt.y >= b.y - 2 && pt.y <= b.y + b.h + 2) return o; }
+  return null;
+}
+function openCtxMenu(e) {
+  const pgEl = e.target.closest('#pages .pg'); if (!pgEl) return;
+  const p = pageById(pgEl.dataset.id); if (!p) return;
+  e.preventDefault(); finishEditing();
+  const pt = toBase(e, p), objN = e.target.closest('.obj');
+  let o = objN ? p.objects.find(x => x.id === objN.dataset.id) : null; if (!o) o = objAtPoint(p, pt);
+  const m = selectedMany();
+  const inMulti = !!(m && m.p === p && o && m.objs.includes(o));
+  if (o && !inMulti) { setTool('select'); select(p, o); }
+  else if (inMulti && S.tool !== 'select') setTool('select');
+  S.current = S.pages.indexOf(p);
+  const has = !!o, n = inMulti ? m.objs.length : 1;
+  const it = (act, ic, label, key, dis) => `<button class="mi" data-ctx="${act}" ${dis ? 'disabled style="opacity:.45"' : ''}>${icon(ic)}<span style="flex:1">${label}</span>${key ? `<small>${key}</small>` : ''}</button>`;
+  const sep = '<div style="height:1px;background:var(--line);margin:4px 6px"></div>';
+  const html = has
+    ? (n > 1 ? `<div class="hint" style="padding:4px 10px">${n} objetos</div>` : '') +
+      it('front', 'front', 'Traer al frente', 'Ctrl+Mayús+]') + it('forward', 'up', 'Traer adelante', 'Ctrl+]') + it('backward', 'chdown', 'Enviar atrás', 'Ctrl+[') + it('back', 'back', 'Enviar al fondo', 'Ctrl+Mayús+[') + sep +
+      it('cut', 'region', 'Cortar', 'Ctrl+X') + it('copy', 'dup', 'Copiar', 'Ctrl+C') + it('paste', 'down', 'Pegar', 'Ctrl+V', !OBJCLIP) + (n === 1 ? it('dup', 'dup', 'Duplicar', '') : '') + sep +
+      it('del', 'trash', 'Eliminar', 'Supr')
+    : it('paste', 'down', 'Pegar', 'Ctrl+V', !OBJCLIP) + it('all', 'select', 'Seleccionar todo en la página', 'Ctrl+A', !p.objects.length);
+  closePops();
+  const pop = div('pop'); pop.innerHTML = html; pop.style.minWidth = '230px'; document.body.appendChild(pop);
+  const pr = pop.getBoundingClientRect();
+  pop.style.left = clamp(e.clientX, 8, window.innerWidth - pr.width - 8) + 'px';
+  pop.style.top = clamp(e.clientY, 8, window.innerHeight - pr.height - 8) + 'px';
+  const off = ev => { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+  pop.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-ctx]'); if (!b || b.disabled) return;
+    pop.remove(); document.removeEventListener('pointerdown', off, true);
+    const a = b.dataset.ctx;
+    if (['front', 'forward', 'backward', 'back'].includes(a)) arrangeSel(a);
+    else if (a === 'copy') copySel(false);
+    else if (a === 'cut') copySel(true);
+    else if (a === 'paste') pasteObj();
+    else if (a === 'dup') duplicateSel();
+    else if (a === 'del') { if (!deleteMany()) deleteSel(); }
+    else if (a === 'all') selectAllOnPage();
+  });
+}
+el.pages.addEventListener('contextmenu', openCtxMenu);
 
 /* ================================================================
    Barra de propiedades
@@ -5379,6 +5506,7 @@ document.addEventListener('keydown', e => {
   if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.multi) { e.preventDefault(); deleteMany(); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { e.preventDefault(); deleteSel(); return; }
+  if (mod && (e.code === 'BracketRight' || e.code === 'BracketLeft') && (selected() || selectedMany())) { e.preventDefault(); arrangeSel(e.code === 'BracketRight' ? (e.shiftKey ? 'front' : 'forward') : (e.shiftKey ? 'back' : 'backward')); return; }
   if (mod && e.key.toLowerCase() === 'a' && S.pages.length && S.tool === 'select') { e.preventDefault(); selectAllOnPage(); return; }
   if (S.multi && e.key.startsWith('Arrow')) { e.preventDefault(); const d = e.shiftKey ? 10 : 1; if (nudgeMany(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0)) return; }
   if (e.key === 'Escape') { closePops(); if (!el.org.hidden) closeOrg(); else if (S.sel || S.multi) deselect(); else setTool('select'); return; }
