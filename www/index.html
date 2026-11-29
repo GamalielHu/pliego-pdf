@@ -117,14 +117,15 @@ button{cursor:pointer;border:0;background:none;padding:0}
 @media (max-width:760px){ .rgrp-l{display:none} .rsep{margin:6px 2px} #statusbar{display:none} }
 
 /* contextual props */
-#props{display:flex;align-items:center;gap:10px;min-height:46px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none;
+#props{display:flex;align-items:center;gap:10px;min-height:42px;height:42px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none;
   padding:5px max(12px,env(safe-area-inset-right,0px)) 5px max(12px,env(safe-area-inset-left,0px))}
 #props::-webkit-scrollbar{display:none}
 .pl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
 .pgrp{display:flex;align-items:center;gap:6px;flex:none}
 .pdiv{width:1px;align-self:stretch;background:var(--line);margin:4px 2px;flex:none}
 .hint{color:var(--muted);font-size:13px;white-space:nowrap;flex:none}
-#props[hidden]{display:none}
+/* la barra de opciones siempre ocupa lo mismo: al cambiar de herramienta el PDF no se mueve */
+#props .pempty{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .hintx{margin-left:auto;flex:none;font-size:18px;line-height:1;padding:4px 10px}
 .hint b{color:var(--ink);font-weight:600}
 .sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line-2);flex:none}
@@ -3227,7 +3228,10 @@ function renderProps() {
   const hs = el.props.querySelectorAll('.hint');
   if (!showHints) hs.forEach(x => x.remove());
   else if (hs.length) el.props.insertAdjacentHTML('beforeend', '<button class="tb hintx" data-cmd="hidehints" title="Ocultar las ayudas (vuelven en Inicio → Ayudas)" aria-label="Ocultar las ayudas">×</button>');
-  el.props.hidden = !el.props.querySelector('*:not(.pdiv)');
+  if (!el.props.querySelector('*:not(.pdiv)')) {
+    const tb = $(`.tool[data-tool="${S.tool}"]`), nm = tb ? tb.textContent.trim() : '';
+    el.props.innerHTML = nm ? `<span class="pempty">${esc(nm)}</span>` : '';
+  }
 }
 function setHints(on) {
   showHints = on; try { localStorage.setItem('pliego.hints', on ? '1' : '0'); } catch (e) { }
