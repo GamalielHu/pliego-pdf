@@ -154,6 +154,9 @@ input[type=range]{width:96px;accent-color:var(--accent)}
 .scanchip button{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:4px 10px;font-weight:600;font-size:12px}
 
 .mode-draw .pg{touch-action:none;cursor:crosshair}
+.mode-heal .pg{cursor:none}
+#healCur{position:fixed;left:0;top:0;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.35);pointer-events:none;z-index:50;display:none;transform:translate(-50%,-50%)}
+#healCur::after{content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:#e0282a}
 .mode-textedit .lr{pointer-events:auto}
 .run{position:absolute;border-radius:2px;cursor:text;box-shadow:inset 0 0 0 1px rgba(212,86,29,.0)}
 .mode-textedit .run{box-shadow:inset 0 0 0 1px rgba(212,86,29,.35);background:rgba(212,86,29,.05)}
@@ -1587,6 +1590,22 @@ async function healStroke(p, pts, size) {
   return { x: rx + bx0 / sc, y: ry + by0 / sc, w: ow / sc, h: oh / sc, url: out.toDataURL('image/png') };
 }
 
+// cursor del pincel: un círculo del tamaño real del pincel (según el zoom) que sigue al mouse
+let healCurXY = null;
+function healCursor(ev) {
+  let c = $('#healCur'); if (!c) { c = document.createElement('div'); c.id = 'healCur'; document.body.appendChild(c); }
+  if (ev === null || S.tool !== 'heal') { c.style.display = 'none'; healCurXY = null; return; }
+  if (ev) healCurXY = [ev.clientX, ev.clientY];
+  if (!healCurXY) return;
+  const d = Math.max(4, healSize() * S.zoom);
+  c.style.width = c.style.height = d + 'px'; c.style.left = healCurXY[0] + 'px'; c.style.top = healCurXY[1] + 'px'; c.style.display = 'block';
+}
+document.addEventListener('pointermove', ev => {
+  if (S.tool !== 'heal') return;
+  if (ev.pointerType === 'touch' || !ev.target.closest || !ev.target.closest('#pages .pg')) { healCursor(null); return; }
+  healCursor(ev);
+}, { passive: true });
+document.addEventListener('wheel', () => { if (S.tool === 'heal' && healCurXY) requestAnimationFrame(() => healCursor()); }, { passive: true });
 function healSize() { if (!S.style.heal) S.style.heal = { size: 16 }; return S.style.heal.size; }
 function startHeal(e, p, pt) {
   e.preventDefault();
@@ -2851,7 +2870,7 @@ el.props.addEventListener('pointerdown', e => {
   }
 });
 el.props.addEventListener('input', e => {
-  if (e.target.dataset && e.target.dataset.heal) { S.style.heal = { size: +e.target.value }; const l = $('#healSz'); if (l) l.textContent = e.target.value + ' pt'; return; }
+  if (e.target.dataset && e.target.dataset.heal) { S.style.heal = { size: +e.target.value }; const l = $('#healSz'); if (l) l.textContent = e.target.value + ' pt'; healCursor(); return; }
   const t = e.target; if (!t.dataset.prop || t.type === 'number' || t.tagName === 'SELECT') return;
   if (t.type === 'color' && S.editing) return; // en texto, el color se aplica al cerrar el selector
   applyProp(t.dataset.prop, t.value, false);
@@ -2870,6 +2889,7 @@ function setTool(t) {
   S.tool = t;
   $$('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   el.viewer.classList.toggle('mode-draw', DRAW_TOOLS.includes(t));
+  el.viewer.classList.toggle('mode-heal', t === 'heal'); if (t !== 'heal') healCursor(null);
   el.viewer.classList.toggle('mode-select', t === 'select');
   el.viewer.classList.toggle('mode-textedit', t === 'textedit');
   refreshAllRuns();
