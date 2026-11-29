@@ -1639,6 +1639,8 @@ el.pages.addEventListener('pointerdown', e => {
   const pgEl = e.target.closest('.pg');
   if (!pgEl) { if (!e.target.closest('.scanchip')) { finishEditing(); deselect(); } return; }
   const p = pageById(pgEl.dataset.id); if (!p) return;
+  // al trabajar sobre la hoja, soltar el foco de campos de la barra (tamaño, página…) para que Ctrl+Z funcione
+  { const ae = document.activeElement; if (ae && ae !== document.body && !pgEl.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) ae.blur(); }
   const objElm = e.target.closest('.obj');
   if (S.editing && objElm && S.editing.n === objElm) return; // escribir/seleccionar dentro del texto
   const hd = e.target.closest('.hdl');
@@ -5073,7 +5075,9 @@ if (NATIVE && location.hash === '#print') {
 
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName) || (S.editing && S.editing.n.contains(document.activeElement));
+  const ae = document.activeElement;
+  // deslizadores, casillas y colores no escriben texto: Ctrl+Z y los atajos deben seguir funcionando
+  const typing = (/^(INPUT|TEXTAREA|SELECT)$/.test(ae && ae.tagName) && !(ae.tagName === 'INPUT' && /^(range|checkbox|radio|color|button)$/.test(ae.type))) || (S.editing && S.editing.n.contains(ae));
   if (!pmEl.hidden) { if (e.key === 'Escape') closePrint(); else if (e.key === 'Enter' && !typing) pmPrint(); return; }
   if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); printDoc(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (e.shiftKey) saveAsPdf(); else quickSave(); return; }
