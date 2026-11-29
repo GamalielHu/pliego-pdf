@@ -949,7 +949,7 @@ function pdfRuns(p) {
   if (runCache.has(key)) return runCache.get(key);
   const prom = (async () => {
     const lib = await ensurePdf();
-    const pg = await getPage(p);
+    const pg = await getBasePage(p);
     const vp = pg.getViewport({ scale: 1 });
     const tc = await pg.getTextContent();
     const out = []; let cur = null;
@@ -984,14 +984,15 @@ function pdfRuns(p) {
 async function pageRuns(p) {
   const runs = await pdfRuns(p);
   const ocr = (ocrStore.get(keyOf(p)) || []).map((l, i) => ({ ...l, k: 'o' + i, ocr: true }));
-  return runs.concat(ocr);
+  return runs.filter(r => !inCut(p, r.x + r.w / 2, r.b - r.fs * 0.35)).concat(ocr);
 }
 
 /* ================================================================
    Visor
    ================================================================ */
 const pgCache = new Map(), pgSync = new Map(), runsSync = new Map();
-function getPage(p) {
+// página tal como viene en el archivo (sin lo borrado): sirve para las claves de texto y de objetos
+function getBasePage(p) {
   const k = keyOf(p);
   if (!pgCache.has(k)) {
     const pr = (p.noWm ? wmDocs(p.src).then(w => w.clean) : Promise.resolve(S.sources[p.src].pdf)).then(d => d.getPage(p.idx + 1)).then(pg => { pgSync.set(k, pg); return pg; });
@@ -999,9 +1000,208 @@ function getPage(p) {
   }
   return pgCache.get(k);
 }
+// página como se ve: sin lo que se borró de verdad (p.cut)
+const cutSig = p => p.cut && p.cut.length && !S.sources[p.src].raster ? p.cut.map(r => [r.x, r.y, r.w, r.h].map(v => Math.round(v * 10)).join(',')).join(';') : '';
+const rkey = p => { const c = cutSig(p); return keyOf(p) + (c ? '~' + c : ''); };
+const cutCache = new Map(), libSrcCache = new WeakMap();
+function cutDoc(p) {
+  const k = rkey(p);
+  if (!cutCache.has(k)) {
+    const pr = (async () => {
+      const L = await ensureLib(), lib = await ensurePdf();
+      const base = p.noWm ? (await wmDocs(p.src)).cleanBytes : S.sources[p.src].bytes;
+      if (!libSrcCache.has(base)) libSrcCache.set(base, L.PDFDocument.load(base, { ignoreEncryption: true, updateMetadata: false }));
+      const sd = await libSrcCache.get(base);
+      const out = await L.PDFDocument.create(); const [cp] = await out.copyPages(sd, [p.idx]); out.addPage(cp);
+      const bp = await getBasePage(p);
+      const n = eraseTextInPage(L, out, out.getPages()[0], p.cut, bp.getViewport({ scale: 1 }).transform);
+      const bytes = await out.save();
+      const pdf = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+      return { bytes, pdf, n };
+    })();
+    cutCache.set(k, pr); pr.catch(() => cutCache.delete(k));
+  }
+  return cutCache.get(k);
+}
+function getPage(p) {
+  if (!cutSig(p)) return getBasePage(p);
+  const k = rkey(p);
+  if (!pgCache.has(k)) { const pr = cutDoc(p).then(c => c.pdf.getPage(1)); pgCache.set(k, pr); pr.catch(() => pgCache.delete(k)); }
+  return pgCache.get(k);
+}
+const inCut = (p, x, y) => !!(p.cut && p.cut.some(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h));
+/* ---- borrar texto de verdad: quita del contenido de la página las órdenes que dibujan ese texto ---- */
+// rects: zonas en coordenadas de la vista (escala 1, origen arriba a la izquierda); vpT: transformación de la vista de pdf.js.
+// Cada texto borrado se cambia por un avance en blanco del mismo ancho, así lo que sigue en la línea no se corre.
+function eraseTextInPage(L, doc, page, rects, vpT) {
+  const { PDFName, PDFArray, PDFDict, PDFRawStream, PDFRef, PDFNumber, decodePDFRawStream } = L;
+  const look = v => v instanceof PDFRef ? doc.context.lookup(v) : v;
+  const dec = st => { const u = st instanceof PDFRawStream ? decodePDFRawStream(st).decode() : (st.getContents ? st.getContents() : new Uint8Array()); let r = ''; for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return r; };
+  const enc = str => { const u = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; };
+  const node = page.node, cs = look(node.get(PDFName.of('Contents')));
+  if (!cs) return 0;
+  const src = (cs instanceof PDFArray ? cs.asArray().map(look) : [cs]).map(dec).join('\n');
+  // fuentes: anchos de cada código
+  const res = node.Resources ? node.Resources() : look(node.get(PDFName.of('Resources')));
+  const fdict = res instanceof PDFDict ? look(res.get(PDFName.of('Font'))) : null;
+  const fcache = new Map();
+  const num = v => { v = look(v); return v instanceof PDFNumber ? v.asNumber() : (v && v.numberValue != null ? v.numberValue : +String(v)); };
+  const fontOf = name => {
+    if (fcache.has(name)) return fcache.get(name);
+    let f = { two: false, w: () => 500, unk: true };
+    try {
+      const fd = fdict instanceof PDFDict ? look(fdict.get(PDFName.of(name))) : null;
+      if (fd instanceof PDFDict) {
+        const sub = String(fd.get(PDFName.of('Subtype')));
+        if (sub === '/Type0') {
+          const df = look(look(fd.get(PDFName.of('DescendantFonts'))).asArray()[0]);
+          const dw = df.get(PDFName.of('DW')) ? num(df.get(PDFName.of('DW'))) : 1000;
+          const W = look(df.get(PDFName.of('W'))), map = new Map();
+          if (W instanceof PDFArray) {
+            const a = W.asArray();
+            for (let i = 0; i < a.length;) {
+              const c0 = num(a[i]), nx = look(a[i + 1]);
+              if (nx instanceof PDFArray) { nx.asArray().forEach((v, j) => map.set(c0 + j, num(v))); i += 2; }
+              else { const c1 = num(a[i + 1]), w = num(a[i + 2]); for (let c = c0; c <= c1 && c - c0 < 65536; c++) map.set(c, w); i += 3; }
+            }
+          }
+          f = { two: true, w: c => map.has(c) ? map.get(c) : dw };
+        } else {
+          const fc = fd.get(PDFName.of('FirstChar')) ? num(fd.get(PDFName.of('FirstChar'))) : 0;
+          const ws = look(fd.get(PDFName.of('Widths')));
+          const desc = look(fd.get(PDFName.of('FontDescriptor')));
+          const miss = desc instanceof PDFDict && desc.get(PDFName.of('MissingWidth')) ? num(desc.get(PDFName.of('MissingWidth'))) : 0;
+          let k = 1; // Type3: los anchos van en el espacio de su FontMatrix
+          if (sub === '/Type3') { const fm = look(fd.get(PDFName.of('FontMatrix'))); if (fm instanceof PDFArray) k = num(fm.asArray()[0]) * 1000; }
+          const arr = ws instanceof PDFArray ? ws.asArray().map(num) : null;
+          f = { two: false, w: c => (arr && c >= fc && c - fc < arr.length ? arr[c - fc] : (arr ? miss : 500)) * k, unk: !arr };
+        }
+      }
+    } catch (e) { }
+    fcache.set(name, f); return f;
+  };
+  // lector de órdenes del contenido
+  const WS = /[\0\t\n\f\r ]/, DEL = /[()<>\[\]{}\/%\0\t\n\f\r ]/;
+  let i = 0; const n = src.length;
+  const skipWs = () => { for (; i < n;) { const c = src[i]; if (WS.test(c)) i++; else if (c === '%') { while (i < n && src[i] !== '\n' && src[i] !== '\r') i++; } else break; } };
+  const readLit = () => { // i en '('
+    let depth = 1, out = ''; i++;
+    while (i < n && depth) {
+      const c = src[i++];
+      if (c === '\\') {
+        const d = src[i++];
+        if (d === 'n') out += '\n'; else if (d === 'r') out += '\r'; else if (d === 't') out += '\t'; else if (d === 'b') out += '\b'; else if (d === 'f') out += '\f';
+        else if (d === '\r') { if (src[i] === '\n') i++; } else if (d === '\n') { }
+        else if (/[0-7]/.test(d)) { let o = d; while (o.length < 3 && /[0-7]/.test(src[i])) o += src[i++]; out += String.fromCharCode(parseInt(o, 8) & 255); }
+        else out += d;
+      } else if (c === '(') { depth++; out += c; } else if (c === ')') { depth--; if (depth) out += c; } else out += c;
+    }
+    return { s: out };
+  };
+  const readHex = () => { i++; let h = ''; while (i < n && src[i] !== '>') { if (/[0-9a-fA-F]/.test(src[i])) h += src[i]; i++; } i++; if (h.length % 2) h += '0'; let s = ''; for (let k = 0; k < h.length; k += 2) s += String.fromCharCode(parseInt(h.substr(k, 2), 16)); return { s }; };
+  const readVal = () => {
+    skipWs(); if (i >= n) return undefined;
+    const c = src[i];
+    if (c === '(') return readLit();
+    if (c === '<' && src[i + 1] === '<') { i += 2; const d = []; for (;;) { skipWs(); if (i >= n) break; if (src[i] === '>' && src[i + 1] === '>') { i += 2; break; } const v = readVal(); if (v === undefined) break; d.push(v); } return { dict: d }; }
+    if (c === '<') return readHex();
+    if (c === '[') { i++; const a = []; for (;;) { skipWs(); if (i >= n) break; if (src[i] === ']') { i++; break; } const v = readVal(); if (v === undefined) break; a.push(v); } return { arr: a }; }
+    if (c === '/') { let j = i + 1; while (j < n && !DEL.test(src[j])) j++; const v = { name: src.slice(i + 1, j) }; i = j; return v; }
+    if (c === ')' || c === ']' || c === '>' || c === '{' || c === '}') { i++; return { kw: c }; }
+    let j = i; while (j < n && !DEL.test(src[j])) j++;
+    const t = src.slice(i, j); i = j;
+    if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)) return { n: parseFloat(t) };
+    return { kw: t };
+  };
+  // estado gráfico y de texto
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  const ap = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  let gs = { ctm: [1, 0, 0, 1, 0, 0], Tc: 0, Tw: 0, Th: 1, TL: 0, Tf: null, Tfs: 0, Ts: 0 };
+  const stack = []; let Tm = [1, 0, 0, 1, 0, 0], Tlm = Tm.slice();
+  const toView = (x, y) => { const q = ap(Tm, x, y), u = ap(gs.ctm, q[0], q[1]); return ap(vpT, u[0], u[1]); };
+  const xobj = (() => { const r = res instanceof PDFDict ? look(res.get(PDFName.of('XObject'))) : null; return r instanceof PDFDict ? r : null; })();
+  const boxIn = pts => { if (!pts.length) return false; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of pts) { const v = ap(vpT, q[0], q[1]); x0 = Math.min(x0, v[0]); y0 = Math.min(y0, v[1]); x1 = Math.max(x1, v[0]); y1 = Math.max(y1, v[1]); } return rects.some(r => x0 >= r.x - 1.5 && x1 <= r.x + r.w + 1.5 && y0 >= r.y - 1.5 && y1 <= r.y + r.h + 1.5); };
+  const unitSq = m => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => ap(m, x, y));
+  let path = [], pathStart = -1;
+  const inside = pt => rects.some(r => pt[0] >= r.x - 1.5 && pt[0] <= r.x + r.w + 1.5 && pt[1] >= r.y - 1 && pt[1] <= r.y + r.h + 1);
+  const advance = (str) => { // avance horizontal (espacio de texto, ya con Th)
+    const f = fontOf(gs.Tf); let tx = 0;
+    if (f.two) for (let k = 0; k + 1 < str.length; k += 2) { const c = (str.charCodeAt(k) << 8) | str.charCodeAt(k + 1); tx += (f.w(c) / 1000 * gs.Tfs + gs.Tc) * gs.Th; }
+    else for (let k = 0; k < str.length; k++) { const c = str.charCodeAt(k); tx += (f.w(c) / 1000 * gs.Tfs + gs.Tc + (c === 32 ? gs.Tw : 0)) * gs.Th; }
+    return tx;
+  };
+  const edits = []; let removed = 0;
+  const show = (parts, s0, e0, prefix) => {
+    // parts: textos y números de TJ; devuelve si se borró
+    let tx = 0;
+    for (const p of parts) { if (p.s != null) tx += advance(p.s); else if (p.n != null) tx += -p.n / 1000 * gs.Tfs * gs.Th; }
+    const a = toView(0, gs.Ts), b = toView(tx, gs.Ts);
+    const hasInk = parts.some(p => p.s && p.s.length), unk = fontOf(gs.Tf).unk;
+    // fuentes estándar sin tabla de anchos: basta con que empiece dentro (el ancho es aproximado)
+    const tol = 2 + Math.abs(gs.Tfs) * 0.2, endIn = unk || rects.some(r => b[0] >= r.x - tol && b[0] <= r.x + r.w + tol && b[1] >= r.y - tol && b[1] <= r.y + r.h + tol);
+    if (hasInk && inside(a) && endIn) {
+      const k = gs.Tfs * gs.Th, adv = k ? -tx / k * 1000 : 0;
+      edits.push([s0, e0, (prefix || '') + (adv ? ` [${+adv.toFixed(3)}] TJ ` : ' ')]); removed++;
+    }
+    Tm = mul([1, 0, 0, 1, tx, 0], Tm);
+  };
+  let ops = [], opStart = -1;
+  while (i < n) {
+    skipWs(); if (i >= n) break;
+    const st = i, v = readVal(); if (v === undefined) break;
+    if (!v.kw) { if (opStart < 0) opStart = st; ops.push(v); continue; }
+    const op = v.kw, s0 = opStart < 0 ? st : opStart, e0 = i, A = ops; ops = []; opStart = -1;
+    const N = k => (A[k] && A[k].n != null ? A[k].n : 0);
+    switch (op) {
+      case 'BI': { const m = /\sEI(?=[\s]|$)/g; m.lastIndex = i; const r = m.exec(src); i = r ? r.index + 3 : n; if (boxIn(unitSq(gs.ctm))) { edits.push([s0, i, ' ']); removed++; } break; }
+      case 'm': case 'l': if (pathStart < 0) pathStart = s0; path.push(ap(gs.ctm, N(0), N(1))); break;
+      case 'c': if (pathStart < 0) pathStart = s0; path.push(ap(gs.ctm, N(0), N(1)), ap(gs.ctm, N(2), N(3)), ap(gs.ctm, N(4), N(5))); break;
+      case 'v': case 'y': if (pathStart < 0) pathStart = s0; path.push(ap(gs.ctm, N(0), N(1)), ap(gs.ctm, N(2), N(3))); break;
+      case 're': if (pathStart < 0) pathStart = s0; [[0, 0], [N(2), 0], [0, N(3)], [N(2), N(3)]].forEach(([dx, dy]) => path.push(ap(gs.ctm, N(0) + dx, N(1) + dy))); break;
+      case 'h': break;
+      case 'S': case 's': case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': case 'n': {
+        // un dibujo (línea, figura, relleno) que queda entero dentro de la zona se quita
+        if (op !== 'n' && pathStart >= 0 && boxIn(path)) { edits.push([pathStart, e0, ' ']); removed++; }
+        path = []; pathStart = -1; break;
+      }
+      case 'W': case 'W*': break;
+      case 'Do': {
+        const nm = A[0] && A[0].name; let st = null; try { st = xobj && nm ? look(xobj.get(PDFName.of(nm))) : null; } catch (e) { }
+        const d = st && st.dict ? st.dict : null; let pts = null;
+        if (d && String(d.get(PDFName.of('Subtype'))) === '/Image') pts = unitSq(gs.ctm);
+        else if (d) { const bb = look(d.get(PDFName.of('BBox'))), mt = look(d.get(PDFName.of('Matrix'))); if (bb instanceof PDFArray) { const b = bb.asArray().map(num), M = mt instanceof PDFArray ? mt.asArray().map(num) : [1, 0, 0, 1, 0, 0], T = mul(M, gs.ctm); pts = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map(([x, y]) => ap(T, x, y)); } }
+        if (pts && boxIn(pts)) { edits.push([s0, e0, ' ']); removed++; }
+        break;
+      }
+      case 'q': stack.push({ ...gs, ctm: gs.ctm.slice() }); break;
+      case 'Q': if (stack.length) gs = stack.pop(); break;
+      case 'cm': gs.ctm = mul([N(0), N(1), N(2), N(3), N(4), N(5)], gs.ctm); break;
+      case 'BT': Tm = [1, 0, 0, 1, 0, 0]; Tlm = Tm.slice(); break;
+      case 'Tc': gs.Tc = N(0); break;
+      case 'Tw': gs.Tw = N(0); break;
+      case 'Tz': gs.Th = N(0) / 100; break;
+      case 'TL': gs.TL = N(0); break;
+      case 'Ts': gs.Ts = N(0); break;
+      case 'Tf': gs.Tf = A[0] && A[0].name; gs.Tfs = N(1); break;
+      case 'Td': Tlm = mul([1, 0, 0, 1, N(0), N(1)], Tlm); Tm = Tlm.slice(); break;
+      case 'TD': gs.TL = -N(1); Tlm = mul([1, 0, 0, 1, N(0), N(1)], Tlm); Tm = Tlm.slice(); break;
+      case 'Tm': Tlm = [N(0), N(1), N(2), N(3), N(4), N(5)]; Tm = Tlm.slice(); break;
+      case 'T*': Tlm = mul([1, 0, 0, 1, 0, -gs.TL], Tlm); Tm = Tlm.slice(); break;
+      case 'Tj': show([A[0] || { s: '' }], s0, e0); break;
+      case 'TJ': show(A[0] && A[0].arr ? A[0].arr : [], s0, e0); break;
+      case "'": Tlm = mul([1, 0, 0, 1, 0, -gs.TL], Tlm); Tm = Tlm.slice(); show([A[0] || { s: '' }], s0, e0, ' T*'); break;
+      case '"': gs.Tw = N(0); gs.Tc = N(1); Tlm = mul([1, 0, 0, 1, 0, -gs.TL], Tlm); Tm = Tlm.slice(); show([A[2] || { s: '' }], s0, e0, ` ${N(0)} Tw ${N(1)} Tc T*`); break;
+    }
+  }
+  if (!edits.length) return 0;
+  let out = '', last = 0; for (const [a, b, r] of edits) { out += src.slice(last, a) + r; last = b; } out += src.slice(last);
+  node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream(enc(out))));
+  return removed;
+}
+
 function pageRunsSync(p) {
   const ocr = (ocrStore.get(keyOf(p)) || []).map((l, i) => ({ ...l, k: 'o' + i, ocr: true }));
-  return (runsSync.get(keyOf(p)) || []).concat(ocr);
+  return (runsSync.get(keyOf(p)) || []).filter(r => !inCut(p, r.x + r.w / 2, r.b - r.fs * 0.35)).concat(ocr);
 }
 let io = null;
 
@@ -1025,13 +1225,13 @@ function buildViewer() {
     let cv = document.createElement('canvas'); cv.className = 'cv';
     let scale = 0;
     const k = keep.get(p.id);
-    if (k && k.key === keyOf(p)) { cv = k.cv; scale = k.scale; }
+    if (k && k.key === rkey(p)) { cv = k.cv; scale = k.scale; }
     const lr = div('lr'), lo = div('lo'), ls = div('ls');
     pg.append(cv, lr, lo, ls);
     const num = div('pnum'); num.textContent = i + 1;
     pw.append(pg, num);
     el.pages.append(pw);
-    pageEls.set(p.id, { pw, pg, cv, lr, lo, ls, num, scale, key: keyOf(p), task: null, runsOn: false });
+    pageEls.set(p.id, { pw, pg, cv, lr, lo, ls, num, scale, key: rkey(p), task: null, runsOn: false });
     layoutPage(p);
     io.observe(pw);
   });
@@ -1723,7 +1923,7 @@ function pageShapes(p) {
   if (shapeCache.has(key)) return shapeCache.get(key);
   const prom = (async () => {
     const lib = await ensurePdf(), O = lib.OPS, U = lib.Util;
-    const pg = await getPage(p), vp = pg.getViewport({ scale: 1 });
+    const pg = await getBasePage(p), vp = pg.getViewport({ scale: 1 });
     const ops = await pg.getOperatorList();
     const IMGS = new Set([O.paintImageXObject, O.paintJpegXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintImageXObjectRepeat].filter(v => v != null));
     const PAINT = new Set([O.stroke, O.closeStroke, O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke].filter(v => v != null));
@@ -1781,6 +1981,7 @@ function shapeAt(p, pt) {
   let best = null;
   for (const b of list) {
     if (pt.x < b.x || pt.y < b.y || pt.x > b.x + b.w || pt.y > b.y + b.h) continue;
+    if (inCut(p, b.x + b.w / 2, b.y + b.h / 2)) continue;
     // ya recortado o convertido: su sitio original queda tapado
     if (covers.some(c => c.x <= b.x + b.w * 0.5 && b.x + b.w * 0.5 <= c.x + c.w && c.y <= b.y + b.h * 0.5 && b.y + b.h * 0.5 <= c.y + c.h)) continue;
     if (!best || b.w * b.h < best.w * best.h) best = b;
@@ -2605,7 +2806,7 @@ function finishEditing() {
     updateUndo(); S.sel = null;
   } else if (!txt.replace(/\u200b/g, '').trim()) {
     if (!ed.pushed && o.cover) pushHist(ed.snap);
-    if (o.cover && i >= 0) p.objects[i] = { id: o.id, type: 'whiteout', ...pick(o.cover, ['x', 'y', 'w', 'h']), color: o.cover.color, run: o.run };
+    if (o.cover && i >= 0) removeObj(p, o); // texto vaciado: se borra del PDF de verdad
     else if (i >= 0) { p.objects.splice(i, 1); if (ed.pushed && S.hist.length) S.hist.pop(); updateUndo(); }
     S.sel = null;
   } else if (ed.startHtml !== o.html && !ed.pushed) pushHist(ed.snap);
@@ -2705,8 +2906,43 @@ function fitObjToPage(o, pg) {
 }
 // quita el objeto como lo hace Supr: si tapaba contenido original del PDF, ese contenido sigue tapado
 function removeObj(p, o) {
+  // borrar de verdad: lo que había debajo (texto, imagen, dibujo) se quita del PDF, sin recuadro blanco
+  if (o.cover && S.pages.includes(p) && !S.sources[p.src].raster && !o.wm) {
+    p.objects = p.objects.filter(x => x !== o);
+    p.cut = (p.cut || []).concat([pick(o.cover, ['x', 'y', 'w', 'h'])]);
+    queueCutRefresh(p, o);
+    return;
+  }
   if (o.cover) p.objects[p.objects.indexOf(o)] = { id: o.id, type: 'whiteout', ...pick(o.cover, ['x', 'y', 'w', 'h']), color: o.cover.color, run: o.run };
   else { p.objects = p.objects.filter(x => x !== o); if (o.run) p.used = p.used.filter(k => k !== o.run); }
+}
+// tras borrar: volver a dibujar la hoja sin eso; si el texto no se pudo quitar del archivo (p. ej. va dentro
+// de un bloque compartido), se tapa como antes para que no quede a la vista
+const cutQueue = new Map();
+function queueCutRefresh(p, o) {
+  if (!cutQueue.has(p.id)) { cutQueue.set(p.id, []); setTimeout(() => runCutRefresh(p.id), 0); }
+  cutQueue.get(p.id).push(o);
+}
+async function runCutRefresh(pid) {
+  const list = cutQueue.get(pid) || []; cutQueue.delete(pid);
+  const p = pageById(pid); if (!p || !cutSig(p)) return;
+  const sig = rkey(p);
+  try {
+    const c = await cutDoc(p); const pg = await c.pdf.getPage(1);
+    const vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), lib = await ensurePdf();
+    const left = [];
+    for (const o of list) {
+      if (!o.run) continue;
+      const r = o.cover;
+      const still = tc.items.some(it => { if (!it.str || !it.str.trim()) return false; const t = lib.Util.transform(vp.transform, it.transform), fs = Math.hypot(t[2], t[3]); const cx = t[4] + it.width / 2, cy = t[5] - fs * 0.35; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; });
+      if (still) left.push(o);
+    }
+    if (rkey(p) !== sig) return;
+    if (left.length) left.forEach(o => p.objects.push({ id: o.id, type: 'whiteout', ...pick(o.cover, ['x', 'y', 'w', 'h']), color: o.cover.color, run: o.run }));
+  } catch (e) { }
+  const E = pageEls.get(p.id);
+  if (E) { E.key = rkey(p); E.scale = 0; renderCanvas(p); renderObjects(p); refreshRuns(p); }
+  const t = el.side.querySelector(`.th[data-pid="${p.id}"] .thbox`); if (t) drawThumb(p, t, 150, 170).catch(() => { });
 }
 function copySel(cut) {
   const m = selectedMany();
@@ -3270,7 +3506,7 @@ function stepFound(d) {
    Miniaturas y organizador
    ================================================================ */
 function thumbCanvas(p) {
-  const k = keyOf(p);
+  const k = rkey(p);
   if (thumbCache.has(k)) return thumbCache.get(k);
   const pr = (async () => {
     const pg = await getPage(p);
@@ -3710,7 +3946,13 @@ async function buildPdf(list, opt = {}) {
     const vp = pg.getViewport({ scale: 1 });
     let page, conv;
     let ld = null;
-    if (!src.raster) {
+    let pidx = p.idx;
+    if (!src.raster && cutSig(p)) {
+      const lk = 'cut:' + rkey(p);
+      if (!libDocs.has(lk)) { try { libDocs.set(lk, await PDFDocument.load((await cutDoc(p)).bytes, { updateMetadata: false })); } catch (e) { libDocs.set(lk, null); } }
+      ld = libDocs.get(lk); pidx = 0;
+    }
+    else if (!src.raster) {
       const lk = p.src + (p.noWm ? 'w' : '');
       if (!libDocs.has(lk)) {
         try { libDocs.set(lk, await PDFDocument.load(p.noWm ? (await wmDocs(p.src)).cleanBytes : src.bytes, { ignoreEncryption: true, updateMetadata: false })); }
@@ -3720,7 +3962,7 @@ async function buildPdf(list, opt = {}) {
       if (ld && ld.isEncrypted) ld = null;
     }
     if (ld) {
-      const [cp] = await out.copyPages(ld, [p.idx]);
+      const [cp] = await out.copyPages(ld, [pidx]);
       page = out.addPage(cp);
       const r0 = page.getRotation().angle || 0;
       page.setRotation(degrees(((r0 + p.rot) % 360 + 360) % 360));
@@ -5064,7 +5306,14 @@ el.pgIn.addEventListener('focus', () => el.pgIn.select());
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(t => window.addEventListener(t, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); drop.classList.add('over'); } }));
 ['dragleave', 'drop'].forEach(t => window.addEventListener(t, () => drop.classList.remove('over')));
-window.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); openEntry([...e.dataTransfer.files]); } });
+window.addEventListener('drop', e => {
+  if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  const files = [...e.dataTransfer.files];
+  // en el programa de escritorio se recuerda de dónde viene el archivo: «Guardar» escribe ahí mismo
+  const list = NATIVE && NATIVE.pathOf ? files.map(f => ({ name: f.name, path: NATIVE.pathOf(f) })) : null;
+  openEntry(files, list && list.every(x => x.path) ? list : undefined);
+});
 
 // zoom con rueda + Ctrl y con pellizco
 el.viewer.addEventListener('wheel', e => {
